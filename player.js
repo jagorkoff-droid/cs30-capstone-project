@@ -17,10 +17,10 @@ export class Player {
     this.currentHeight = this.standHeight;
 
     this.walkSpeed = 8;
-    this.sprintSpeed = 18;
+    this.sprintSpeed = 12;
     this.crouchSpeed = 4;
     this.jumpForce = 8;
-    this.gravity = 24;
+    this.gravity = 28;
 
     this.yaw = 0;
     this.pitch = 0;

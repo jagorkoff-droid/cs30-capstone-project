@@ -95,7 +95,7 @@ if (!document.querySelector('canvas')) {
 }
 
 //character loader, loads an fbx model from the array, scales it, fixes its texture
-function loadCharacter(path,) {
+function loadCharacter(path) {
   const characterX = nextCharacterX;
   nextCharacterX += characterSpacing;
 
@@ -108,8 +108,6 @@ function loadCharacter(path,) {
         if (!child.isMesh) {
           return;
         }
-        child.frustumCulled = false;
-
         const mats = Array.isArray(child.material) ? child.material : [child.material];
 
         //change the materials so that they aren't inside out
