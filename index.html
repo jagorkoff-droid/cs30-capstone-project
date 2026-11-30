@@ -31,20 +31,20 @@
   </head>
 
   <body>
-    <script type="module">
-      import * as THREE from 'three';
-      window.THREE = THREE;
+<script type="module">
+  //import three.js
+  import * as THREE from 'three';
+  //import the fbx loader for the 3d models
+  import { FBXLoader } from './libraries/loaders/FBXLoader.js';
+  import { TGALoader } from './libraries/loaders/TGALoader.js';
 
-      const playerScript = document.createElement('script');
-      playerScript.src = 'player.js';
-      playerScript.type = 'module';
-      playerScript.onload = () => {
-        const script = document.createElement('script');
-        script.src = 'sketch.js';
-        script.type = 'module';
-        document.body.appendChild(script);
-      };
-      document.body.appendChild(playerScript);
-    </script>
+  //make three.js accessible to other files
+  window.THREE = THREE;
+  window.FBXLoader = FBXLoader;
+  window.TGALoader = TGALoader;
+
+  //load sketch.js after three.js and the fbxloader are ready
+  await import('./sketch.js');
+</script>
   </body>
 </html>

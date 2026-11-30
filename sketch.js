@@ -5,7 +5,10 @@
 // Extra for Experts:
 // - describe what you did to take this project "above and beyond"
 
+console.log('sketch loaded');
+
 import {Player} from "./player.js";
+
 
 let gui;
 let scene;
@@ -14,7 +17,19 @@ let renderer;
 let player;
 let colliders = [];
 
+let characters = [];
+const playerModelScale = 0.00028;
+
+const manager = new THREE.LoadingManager();
+manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
+
+const loader = new window.FBXLoader(manager);
+
+let nextCharacterX = 0;
+const characterSpacing = 5;
+
 async function setup() {
+  console.log('console running rn');
   // p5.js
 
   gui = createCanvas(windowWidth, windowHeight);
@@ -56,6 +71,12 @@ async function setup() {
 
   // Player
   player = new Player(playerCamera);
+  console.log('made player');
+
+  characters.push(await loadCharacter('/3D Assets/Character Models/phoenix.fbx'));
+  characters.push(await loadCharacter('/3D Assets/Character Models/arctic.fbx'));
+  characters.push(await loadCharacter('/3D Assets/Character Models/helmet.fbx'));
+  characters.push(await loadCharacter('/3D Assets/Character Models/urban.fbx'));
 }
 
 function draw() {
@@ -67,3 +88,64 @@ function draw() {
 
 window.setup = setup;
 window.draw = draw;
+
+//p5.js may have already looked for setup() before it finished loading so start it manually if it hasn't yet
+if (!document.querySelector('canvas')) {
+  new p5();
+}
+
+//character loader, loads an fbx model from the array, scales it, fixes its texture
+function loadCharacter(path,) {
+  const characterX = nextCharacterX;
+  nextCharacterX += characterSpacing;
+  return new Promise((resolve, reject) => {
+    loader.load(path, (object) => {
+        object.scale.setScalar(playerModelScale, playerModelScale, playerModelScale);
+        object.position.set(characterX, 0, 0);
+
+        object.traverse((child) => {
+        if (!child.isMesh) return;
+          child.frustumCulled = false;
+
+          const mats = Array.isArray(child.material) ? child.material : [child.material];
+
+          //change the materials so that they aren't inside out
+          mats.forEach((material) => {
+            material.transparent = false;
+            material.side = THREE.DoubleSide;
+            material.color.set(0xffffff);
+            //phong (3d per pixel lighting) variables 
+            if (material.isMeshPhongMaterial) {
+              material.shininess = 20;
+              material.specular.set(0x111111);
+            }
+            //if a tga has a translucent opacity make it translucnet and only visible from it's correct orientation (not through the back of trhe head)
+            if (material.map) {
+              material.transparent = true;
+              material.side = THREE.FrontSide; 
+              material.alphaTest = 0.01;
+            }
+          });
+
+          if (child.geometry.groups.length === 0) {
+            //use first material (embedded texture)
+            child.material = mats[0];
+          } else {
+            //make sure each part gets the right texture if more than one image is referenced 
+            child.material = mats;
+          }
+        });
+
+        scene.add(object);
+        console.log('loaded:', path, 'at x:', characterX);
+        resolve(object);
+      },
+      undefined,
+      (error) => {
+        console.error('FBX failed to load:', path, error);
+        reject(error);
+      }
+    );
+  });
+
+}
