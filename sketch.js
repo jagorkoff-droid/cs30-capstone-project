@@ -73,10 +73,10 @@ async function setup() {
   player = new Player(playerCamera);
   console.log('made player');
 
-  characters.push(await loadCharacter('/3D Assets/Character Models/phoenix.fbx'));
-  characters.push(await loadCharacter('/3D Assets/Character Models/arctic.fbx'));
-  characters.push(await loadCharacter('/3D Assets/Character Models/helmet.fbx'));
-  characters.push(await loadCharacter('/3D Assets/Character Models/urban.fbx'));
+  characters.push(await loadCharacter('./3D Assets/Character Models/phoenix.fbx'));
+  characters.push(await loadCharacter('./3D Assets/Character Models/arctic.fbx'));
+  characters.push(await loadCharacter('./3D Assets/Character Models/helmet.fbx'));
+  characters.push(await loadCharacter('./3D Assets/Character Models/urban.fbx'));
 }
 
 function draw() {
@@ -98,6 +98,7 @@ if (!document.querySelector('canvas')) {
 function loadCharacter(path,) {
   const characterX = nextCharacterX;
   nextCharacterX += characterSpacing;
+
   return new Promise((resolve, reject) => {
     loader.load(path, (object) => {
       object.scale.setScalar(playerModelScale, playerModelScale, playerModelScale);
@@ -132,7 +133,8 @@ function loadCharacter(path,) {
         if (child.geometry.groups.length === 0) {
           //use first material (embedded texture)
           child.material = mats[0];
-        } else {
+        }
+        else {
           //make sure each part gets the right texture if more than one image is referenced 
           child.material = mats;
         }
