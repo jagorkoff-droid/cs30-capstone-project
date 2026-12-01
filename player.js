@@ -7,21 +7,24 @@ export class Player {
 
     this.camera.rotation.order = "YXZ";
 
-    this.position = new THREE.Vector3(0, 1.7, 5);
+    this.dustSpawn = new THREE.Vector3(0, 1.7, 5)
+    this.stormSpawn = new THREE.Vector3(-160, 1.7, 5)
+
+    this.position = this.dustSpawn;
     this.velocity = new THREE.Vector3(0, 0, 0);
     this.onGround = true;
     this.hasTouchedMap = false;
     this.lowBuffer = -100;
 
-    this.radius = 0.65;
+    this.radius = 0.7;
     this.standHeight = 1.8;
     this.crouchHeight = 0.9;
     this.currentHeight = this.standHeight;
 
     this.walkSpeed = 8;
-    this.sprintSpeed = 12;
+    this.sprintSpeed = 10;
     this.crouchSpeed = 4;
-    this.jumpForce = 8;
+    this.jumpForce = 9;
     this.gravity = 28;
 
     this.yaw = 0;
@@ -126,11 +129,14 @@ export class Player {
     this.velocity.z = moveDirection.z * speed;
 
     // Jump
-    if (this.keys["Space"] && this.onGround && !isCrouching) {
+    if (this.keys["Space"] && this.onGround && !isCrouching && !this.keys["ShiftLeft"]) {
       this.velocity.y = this.jumpForce;
       this.onGround = false;
     }
-
+    else if (this.keys["Space"] && this.onGround && !isCrouching) {
+      this.velocity.y = this.jumpForce * 1.15;
+      this.onGround = false;
+    }
     // Apply gravity
     this.velocity.y -= this.gravity * deltaTime;
 
@@ -239,6 +245,7 @@ export class Player {
           this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
           this.raycaster.far = this.radius;
 
+          // Checks for intersection, does not check child elements, returns intersection points array
           const hits = this.raycaster.intersectObjects(mapColliders, false);
 
           if (hits.length > 0) {
@@ -255,6 +262,7 @@ export class Player {
     this.raycaster.set(origin, new THREE.Vector3(0, -1, 0));
     this.raycaster.far = 1;
 
+    // Checks for intersection, does not check child elements, returns intersection points array
     const hits = this.raycaster.intersectObjects(mapColliders, false);
     if (hits.length > 0 && this.velocity.y <= 0) {
       this.position.y = hits[0].point.y + this.currentHeight;

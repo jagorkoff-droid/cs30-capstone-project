@@ -68,7 +68,7 @@ async function setup() {
   models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
   models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
   models.push(await loadModel('./3D Assets/Map Models & Assets/dust2.fbx', 'map'));
-  models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
+  //models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
 }
 
 function draw() {
@@ -116,7 +116,7 @@ function loadModel(path, modelType = 'character') {
       modelX = -7;
     }
     else if (path === './3D Assets/Map Models & Assets/storm.fbx') {
-      scale = 0.013;
+      scale = 0.0097;
       modelX = -140;
     }
   }

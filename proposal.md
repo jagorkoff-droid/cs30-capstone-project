@@ -7,15 +7,15 @@
 - Mouse pointer to look around in a 3D space, centre cursor lock
 - Left shift to sprint, increasing movement speed
 - Left ctrl to crouch, decreasing movement speed and height
-- Corresponding animations for each action that other players are able to see
 - Multiple weapons, cycled through using the mouse scroll wheel, or the number keys on the keyboard
-- Recoil and spray patterns, recoil is variable for each gun
 - A purchasing menu with a credit system that allows you to buy different weapons
-- A credit distribution system, allocating more or less credits depending on game results
+- A credit distribution system, allocating more or less credits depending on game results, based off of simple data such as who won and number of kills
 - Hitboxes that apply different damage and also different damage depending on the gun used
 - A matchmaking or lobby system allowing players to join a server or pick a game
 
 ## Nice to have
+- Corresponding animations for each action that other players are able to see
+- Recoil and spray patterns, recoil is variable for each gun
 - Selection of maps
 - Addition to credit system where if you die, you can spectate the currently alive players and bet on who you think will win (depending on gamemode), potentially earning extra money for the next round
 - Use Rapier for 3D collision physics
@@ -28,3 +28,4 @@
 
 ## Very unlikely, but would be fun
 - Build our own anti-cheat
+- Maybe emotes
