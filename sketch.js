@@ -17,8 +17,8 @@ let renderer;
 let player;
 let colliders = [];
 
-let characters = [];
-const playerModelScale = 0.00028;
+let models = [];
+const PLAYERMODELSCALE = 0.00028;
 
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
@@ -26,7 +26,7 @@ manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
 const loader = new window.FBXLoader(manager);
 
 let nextCharacterX = 0;
-const characterSpacing = 5;
+const CHARACTERSPACING = 2;
 
 async function setup() {
   console.log('console running rn');
@@ -67,16 +67,19 @@ async function setup() {
   groundPlane.rotateX(-PI/2);
   const groundTexture = new THREE.MeshStandardMaterial({color: "#90929E"});
   const ground = new THREE.Mesh(groundPlane, groundTexture);
+  ground.position.set(0, -5, 0);
   scene.add(ground);
 
   // Player
   player = new Player(playerCamera);
   console.log('made player');
 
-  characters.push(await loadCharacter('./3D Assets/Character Models/phoenix.fbx'));
-  characters.push(await loadCharacter('./3D Assets/Character Models/arctic.fbx'));
-  characters.push(await loadCharacter('./3D Assets/Character Models/helmet.fbx'));
-  characters.push(await loadCharacter('./3D Assets/Character Models/urban.fbx'));
+  models.push(await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character'));
+  models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
+  models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
+  models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
+  models.push(await loadModel('./3D Assets/Map Models & Assets/dust2.fbx', 'map'));
+  models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
 }
 
 function draw() {
@@ -94,21 +97,45 @@ if (!document.querySelector('canvas')) {
   new p5();
 }
 
-//character loader, loads an fbx model from the array, scales it, fixes its texture
-function loadCharacter(path) {
-  const characterX = nextCharacterX;
-  nextCharacterX += characterSpacing;
+//model loader, loads an fbx model from the array, scales it, fixes its texture
+function loadModel(path, modelType = 'character') {
+  let scale;
+  let modelX;
+
+  if (modelType === 'character') {
+    scale = PLAYERMODELSCALE;
+    modelX = nextCharacterX;
+    nextCharacterX += CHARACTERSPACING;
+  }
+
+  else if (modelType === 'map') {
+    if (path === './3D Assets/Map Models & Assets/dust2.fbx') {
+      scale = 0.022;
+      modelX = -7;
+    }
+    else if (path === './3D Assets/Map Models & Assets/storm.fbx') {
+      scale = 0.013;
+      modelX = -140;
+    }
+  }
 
   return new Promise((resolve, reject) => {
     loader.load(path, (object) => {
-      object.scale.setScalar(playerModelScale, playerModelScale, playerModelScale);
-      object.position.set(characterX, 0, 0);
+      object.scale.setScalar(scale);
+      object.position.set(modelX, 0, 0);
 
       object.traverse((child) => {
         if (!child.isMesh) {
           return;
         }
-        const mats = Array.isArray(child.material) ? child.material : [child.material];
+
+        let mats;
+        if (Array.isArray(child.material)) {
+          mats = child.material;
+        }
+        else {
+          mats = [child.material];
+        }
 
         //change the materials so that they aren't inside out
         mats.forEach((material) => {
@@ -123,7 +150,7 @@ function loadCharacter(path) {
           //if a tga has a translucent opacity make it translucnet and only visible from it's correct orientation (not through the back of trhe head)
           if (material.map) {
             material.transparent = true;
-            material.side = THREE.FrontSide; 
+            material.side = THREE.FrontSide;
             material.alphaTest = 0.01;
           }
         });
@@ -139,7 +166,33 @@ function loadCharacter(path) {
       });
 
       scene.add(object);
-      console.log('loaded:', path, 'at x:', characterX);
+      //since the maps are so large and have lots of different textures, add a delay so it has time to load them all, otherwise it results in streaky bad texture mapping
+      setTimeout(() => {
+    if (modelType !== 'map') {
+      return;
+    }
+    object.traverse((child) => {
+      if (!child.isMesh) {
+        return;
+      }
+
+      let mats;
+      if (Array.isArray(child.material)) {
+        mats = child.material;
+      }
+      else {
+        mats = [child.material];
+      }
+      mats.forEach((material) => {
+        if (material.map) {
+          material.map.wrapS = THREE.RepeatWrapping;
+          material.map.wrapT = THREE.RepeatWrapping;
+          material.map.needsUpdate = true;
+        }
+      });
+    });
+  }, 100);
+      console.log('loaded:', path, 'at x:', modelX);
       resolve(object);
     },
     undefined,
