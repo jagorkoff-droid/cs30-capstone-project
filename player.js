@@ -10,6 +10,8 @@ export class Player {
     this.position = new THREE.Vector3(0, 1.7, 5);
     this.velocity = new THREE.Vector3(0, 0, 0);
     this.onGround = true;
+    this.hasTouchedMap = false;
+    this.lowBuffer = -100;
 
     this.radius = 0.5;
     this.standHeight = 1.8;
@@ -25,6 +27,8 @@ export class Player {
     this.yaw = 0;
     this.pitch = 0;
     this.sensitivity = 0.005;
+
+    this.raycaster = new THREE.Raycaster();
 
     // Object that tracks which keys are currently being held down
     this.keys = {};
@@ -70,9 +74,9 @@ export class Player {
     this.camera.rotation.x = this.pitch;
   }
 
-  update(deltaTime, colliders) {
+  update(deltaTime, colliders, mapColliders) {
     // Checks if left ctrl or c is held down
-    const isCrouching = this.keys["ControlLeft"] || this.keys["KeyC"];
+    const isCrouching = this.onGround && (this.keys["ControlLeft"] || this.keys["KeyC"]);
     const targetHeight = isCrouching ? this.crouchHeight : this.standHeight;
     const previousHeight = this.currentHeight;
     // Smoothly blends currentHeight toward targetHeight rather than snapping instantly
@@ -122,7 +126,7 @@ export class Player {
     this.velocity.z = moveDirection.z * speed;
 
     // Jump
-    if (this.keys["Space"] && this.onGround) {
+    if (this.keys["Space"] && this.onGround && !isCrouching) {
       this.velocity.y = this.jumpForce;
       this.onGround = false;
     }
@@ -137,18 +141,31 @@ export class Player {
     this.position.z += this.velocity.z * deltaTime;
     this.resolveCollisions(colliders, "z");
 
+    this.resolveMapWalls(mapColliders);
+
+    this.onGround = false;
     this.position.y += this.velocity.y * deltaTime;
     this.resolveCollisions(colliders, "y");
 
+    this.resolveMapFloor(mapColliders);
+
     // Keep on floor
-    if (this.position.y <= this.currentHeight) {
+    if (!this.hasTouchedMap && this.position.y <= this.currentHeight) {
       this.position.y = this.currentHeight;
       this.velocity.y = 0;
       this.onGround = true;
     }
+    else if (this.position.y <= this.lowBuffer + this.currentHeight) {
+      this.position.y = this.lowBuffer + this.currentHeight;
+      this.velocity.y = 0;
+      this.onGround = true;
+    }
 
-    // Copies the player's updated 3D coordinates directly onto the Three.js camera
-    this.camera.position.copy(this.position);
+    // Smooth camera height changes
+    this.camera.position.y = lerp(this.camera.position.y, this.position.y, Math.min(1, 20 * deltaTime));
+
+    // Sets the player's updated 3D coordinates directly onto the Three.js camera
+    this.camera.position.set(this.position.x, this.camera.position.y, this.position.z);
   }
 
   resolveCollisions(colliders, axis) {
@@ -164,38 +181,83 @@ export class Player {
         if (axis === "x") {
           if (this.velocity.x > 0) {
             // Moving right into obstacle: snap player to left edge
-            this.position.x = objectBox.min.x - this.radius;
+            this.position.x = objectBox.min.x - this.radius - 0.001;
           }
           // Moving left into obstacle: snap player to right edge
           if (this.velocity.x < 0) {
-            this.position.x = objectBox.max.x + this.radius;
+            this.position.x = objectBox.max.x + this.radius + 0.001;
           }
           this.velocity.x = 0;
         }
         else if (axis === "z") {
           // Moving backward into obstacle: snap player to back edge
           if (this.velocity.z > 0) {
-            this.position.z = objectBox.min.z - this.radius;
+            this.position.z = objectBox.min.z - this.radius - 0.001;
           }
           // Moving forward into obstacle: snap player to front edge
           if (this.velocity.z < 0) {
-            this.position.z = objectBox.max.z + this.radius;
+            this.position.z = objectBox.max.z + this.radius + 0.001;
           }
           this.velocity.z = 0;
         }
         else if (axis === "y") {
           // Hit ceiling: stop upward momentum
-          if (this.velocity.y > 0) {
+          if (this.velocity.y > 0 && (this.position.y - this.currentHeight) < objectBox.min.y) {
             this.position.y = objectBox.min.y;
+            this.velocity.y = 0;
           }
           // Falling onto obstacle: land on top
           else if (this.velocity.y < 0) {
             this.position.y = objectBox.max.y + this.currentHeight;
             this.onGround = true;
+            this.velocity.y = 0;
           }
-          this.velocity.y = 0;
         }
       }
+    }
+  }
+
+  resolveMapWalls(mapColliders) {
+    const wallDirections = [
+      new THREE.Vector3(1, 0, 0),
+      new THREE.Vector3(-1, 0, 0),
+      new THREE.Vector3(0, 0, 1),
+      new THREE.Vector3(0, 0, -1),
+      new THREE.Vector3(0.707, 0, 0.707),
+      new THREE.Vector3(-0.707, 0, 0.707),
+      new THREE.Vector3(0.707, 0, -0.707),
+      new THREE.Vector3(-0.707, 0, -0.707),
+    ];
+
+    const bottomHeight = this.onGround ? 0.6 : 0.55;
+    const checkHeights = [this.position.y - this.currentHeight + bottomHeight, this.position.y - 0.1];
+
+    for (let y of checkHeights) {
+      for (let direction of wallDirections) {
+        this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
+        this.raycaster.far = this.radius;
+
+        const hits = this.raycaster.intersectObjects(mapColliders, false);
+
+        if (hits.length > 0) {
+          const pushBack = this.radius - hits[0].distance;
+          this.position.addScaledVector(direction, -pushBack);
+        }
+      }
+    }
+  }
+
+  resolveMapFloor(mapColliders) {
+    const origin = new THREE.Vector3(this.position.x, this.position.y - this.currentHeight + 0.8, this.position.z);
+    this.raycaster.set(origin, new THREE.Vector3(0, -1, 0));
+    this.raycaster.far = 1;
+
+    const hits = this.raycaster.intersectObjects(mapColliders, false);
+    if (hits.length > 0 && this.velocity.y <= 0) {
+      this.position.y = hits[0].point.y + this.currentHeight;
+      this.velocity.y = 0;
+      this.onGround = true;
+      this.hasTouchedMap = true;
     }
   }
 }

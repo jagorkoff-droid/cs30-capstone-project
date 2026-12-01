@@ -15,7 +15,9 @@ let scene;
 let playerCamera;
 let renderer;
 let player;
+
 let colliders = [];
+let mapColliders = [];
 
 let models = [];
 const PLAYERMODELSCALE = 0.00028;
@@ -62,14 +64,6 @@ async function setup() {
   scene.add(sun);
   scene.add(new THREE.AmbientLight(0xffffff, 0.3));
 
-  // Ground
-  const groundPlane = new THREE.PlaneGeometry(100, 100, 64, 64);
-  groundPlane.rotateX(-PI/2);
-  const groundTexture = new THREE.MeshStandardMaterial({color: "#90929E"});
-  const ground = new THREE.Mesh(groundPlane, groundTexture);
-  ground.position.set(0, -5, 0);
-  scene.add(ground);
-
   // Player
   player = new Player(playerCamera);
   console.log('made player');
@@ -83,7 +77,11 @@ async function setup() {
 }
 
 function draw() {
-  player.update(deltaTime / 1000, colliders);
+  if (!player) {
+    return;
+  }
+
+  player.update(deltaTime / 1000, colliders, mapColliders);
 
   // Takes a snapshot of what the camera currently sees in the scene and draws it onto the screen
   renderer.render(scene, playerCamera);
@@ -124,9 +122,17 @@ function loadModel(path, modelType = 'character') {
       object.scale.setScalar(scale);
       object.position.set(modelX, 0, 0);
 
+      if (modelType === "character") {
+        colliders.push(object);
+      }
+
       object.traverse((child) => {
         if (!child.isMesh) {
           return;
+        }
+
+        if (modelType === "map") {
+          mapColliders.push(child);
         }
 
         let mats;
@@ -168,30 +174,30 @@ function loadModel(path, modelType = 'character') {
       scene.add(object);
       //since the maps are so large and have lots of different textures, add a delay so it has time to load them all, otherwise it results in streaky bad texture mapping
       setTimeout(() => {
-    if (modelType !== 'map') {
-      return;
-    }
-    object.traverse((child) => {
-      if (!child.isMesh) {
-        return;
-      }
-
-      let mats;
-      if (Array.isArray(child.material)) {
-        mats = child.material;
-      }
-      else {
-        mats = [child.material];
-      }
-      mats.forEach((material) => {
-        if (material.map) {
-          material.map.wrapS = THREE.RepeatWrapping;
-          material.map.wrapT = THREE.RepeatWrapping;
-          material.map.needsUpdate = true;
+        if (modelType !== 'map') {
+          return;
         }
-      });
-    });
-  }, 100);
+        object.traverse((child) => {
+          if (!child.isMesh) {
+            return;
+          }
+
+          let mats;
+          if (Array.isArray(child.material)) {
+            mats = child.material;
+          }
+          else {
+            mats = [child.material];
+          }
+          mats.forEach((material) => {
+            if (material.map) {
+              material.map.wrapS = THREE.RepeatWrapping;
+              material.map.wrapT = THREE.RepeatWrapping;
+              material.map.needsUpdate = true;
+            }
+          });
+        });
+      }, 100);
       console.log('loaded:', path, 'at x:', modelX);
       resolve(object);
     },
