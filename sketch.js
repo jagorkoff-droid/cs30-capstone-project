@@ -5,33 +5,28 @@
 // Extra for Experts:
 // - describe what you did to take this project "above and beyond"
 
-console.log('sketch loaded');
-
 import {Player} from "./player.js";
 
+const PLAYER_MODEL_SCALE = 0.00028;
+const CHARACTER_SPACING = 2;
 
 let gui;
 let scene;
 let playerCamera;
 let renderer;
-let player;
 
+let player;
 let colliders = [];
 let mapColliders = [];
 
 let models = [];
-const PLAYERMODELSCALE = 0.00028;
+let nextCharacterX = 0;
 
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
-
 const loader = new window.FBXLoader(manager);
 
-let nextCharacterX = 0;
-const CHARACTERSPACING = 2;
-
 async function setup() {
-  console.log('console running rn');
   // p5.js
 
   gui = createCanvas(windowWidth, windowHeight);
@@ -81,29 +76,38 @@ function draw() {
     return;
   }
 
-  player.update(deltaTime / 1000, colliders, mapColliders);
+  updateDeltaTime();
+  renderScene();
+}
 
+function renderScene() {
   // Takes a snapshot of what the camera currently sees in the scene and draws it onto the screen
   renderer.render(scene, playerCamera);
+}
+
+function updateDeltaTime() {
+  // Clamp delta time
+  const dt = Math.min(deltaTime / 1000, 0.05);
+  player.update(dt, colliders, mapColliders);
 }
 
 window.setup = setup;
 window.draw = draw;
 
-//p5.js may have already looked for setup() before it finished loading so start it manually if it hasn't yet
+// p5.js may have already looked for setup() before it finished loading so start it manually if it hasn't yet
 if (!document.querySelector('canvas')) {
   new p5();
 }
 
-//model loader, loads an fbx model from the array, scales it, fixes its texture
+// Model loader, loads an fbx model from the array, scales it, fixes its texture
 function loadModel(path, modelType = 'character') {
   let scale;
   let modelX;
 
   if (modelType === 'character') {
-    scale = PLAYERMODELSCALE;
+    scale = PLAYER_MODEL_SCALE;
     modelX = nextCharacterX;
-    nextCharacterX += CHARACTERSPACING;
+    nextCharacterX += CHARACTER_SPACING;
   }
 
   else if (modelType === 'map') {
@@ -143,7 +147,7 @@ function loadModel(path, modelType = 'character') {
           mats = [child.material];
         }
 
-        //change the materials so that they aren't inside out
+        // Change the materials so that they aren't inside out
         mats.forEach((material) => {
           material.transparent = false;
           material.side = THREE.DoubleSide;
@@ -153,7 +157,7 @@ function loadModel(path, modelType = 'character') {
             material.shininess = 20;
             material.specular.set(0x111111);
           }
-          //if a tga has a translucent opacity make it translucnet and only visible from it's correct orientation (not through the back of trhe head)
+          // If a tga has a translucent opacity make it translucnet and only visible from it's correct orientation (not through the back of trhe head)
           if (material.map) {
             material.transparent = true;
             material.side = THREE.FrontSide;
@@ -162,17 +166,17 @@ function loadModel(path, modelType = 'character') {
         });
 
         if (child.geometry.groups.length === 0) {
-          //use first material (embedded texture)
+          // Use first material (embedded texture)
           child.material = mats[0];
         }
         else {
-          //make sure each part gets the right texture if more than one image is referenced 
+          // Make sure each part gets the right texture if more than one image is referenced 
           child.material = mats;
         }
       });
 
       scene.add(object);
-      //since the maps are so large and have lots of different textures, add a delay so it has time to load them all, otherwise it results in streaky bad texture mapping
+      // Since the maps are so large and have lots of different textures, add a delay so it has time to load them all, otherwise it results in streaky bad texture mapping
       setTimeout(() => {
         if (modelType !== 'map') {
           return;

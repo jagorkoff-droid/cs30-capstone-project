@@ -13,7 +13,7 @@ export class Player {
     this.hasTouchedMap = false;
     this.lowBuffer = -100;
 
-    this.radius = 0.5;
+    this.radius = 0.65;
     this.standHeight = 1.8;
     this.crouchHeight = 0.9;
     this.currentHeight = this.standHeight;
@@ -202,7 +202,7 @@ export class Player {
         }
         else if (axis === "y") {
           // Hit ceiling: stop upward momentum
-          if (this.velocity.y > 0 && (this.position.y - this.currentHeight) < objectBox.min.y) {
+          if (this.velocity.y > 0 && this.position.y - this.currentHeight < objectBox.min.y) {
             this.position.y = objectBox.min.y;
             this.velocity.y = 0;
           }
@@ -230,18 +230,21 @@ export class Player {
     ];
 
     const bottomHeight = this.onGround ? 0.6 : 0.55;
-    const checkHeights = [this.position.y - this.currentHeight + bottomHeight, this.position.y - 0.1];
+    const checkHeights = [this.position.y - this.currentHeight + bottomHeight, this.position.y - this.currentHeight * 0.5, this.position.y - 0.1];
 
-    for (let y of checkHeights) {
-      for (let direction of wallDirections) {
-        this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
-        this.raycaster.far = this.radius;
+    // Collision checks twice per frame to stop gettng squeezed in tight spaces
+    for (let check = 0; check < 2; check++) {
+      for (let y of checkHeights) {
+        for (let direction of wallDirections) {
+          this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
+          this.raycaster.far = this.radius;
 
-        const hits = this.raycaster.intersectObjects(mapColliders, false);
+          const hits = this.raycaster.intersectObjects(mapColliders, false);
 
-        if (hits.length > 0) {
-          const pushBack = this.radius - hits[0].distance;
-          this.position.addScaledVector(direction, -pushBack);
+          if (hits.length > 0) {
+            const pushBack = this.radius - hits[0].distance;
+            this.position.addScaledVector(direction, -pushBack);
+          }
         }
       }
     }
