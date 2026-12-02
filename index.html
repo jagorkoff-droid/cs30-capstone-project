@@ -33,18 +33,21 @@
   <body>
 <script type="module">
   //import three.js
-  import * as THREE from 'three';
+  import * as THREE from "three";
   //import the fbx loader for the 3d models
-  import { FBXLoader } from './libraries/loaders/FBXLoader.js';
-  import { TGALoader } from './libraries/loaders/TGALoader.js';
+  import { FBXLoader } from "./libraries/loaders/FBXLoader.js";
+  import { TGALoader } from "./libraries/loaders/TGALoader.js";
+  
+  import { HDRLoader } from "./libraries/loaders/HDRLoader.js";
 
   //make three.js accessible to other files
   window.THREE = THREE;
   window.FBXLoader = FBXLoader;
   window.TGALoader = TGALoader;
+  window.HDRLoader = HDRLoader;
 
   //load sketch.js after three.js and the fbxloader are ready
-  await import('./sketch.js');
+  await import("./sketch.js");
 </script>
   </body>
 </html>

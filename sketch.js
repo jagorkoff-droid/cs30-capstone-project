@@ -5,7 +5,9 @@
 // Extra for Experts:
 // - describe what you did to take this project "above and beyond"
 
-import {Player} from "./player.js";
+//for animations use (JSON.stringify(editor.selected.animations.map(a => a.toJSON()))) in three.js browser console after importing fbx to editor
+
+import { Player } from "./player.js";
 
 const PLAYER_MODEL_SCALE = 0.00028;
 const CHARACTER_SPACING = 2;
@@ -24,7 +26,23 @@ let nextCharacterX = 0;
 
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
-const loader = new window.FBXLoader(manager);
+const fbxModelLoader = new window.FBXLoader(manager);
+
+const animLoader = new THREE.AnimationLoader();
+const animMixer = new THREE.AnimationMixer();
+
+animLoader.load(
+  '3D Assets/Character Models/animations-phoenix/PhoenixRunFwd.json', 
+    (frames) => {
+      if (frames.length > 0) {
+  if (frames.length > 0) {
+        const action = animMixer.clipAction(frames[0]);
+        action.play();
+      }
+    }
+  }
+);
+  
 
 async function setup() {
   // p5.js
@@ -69,6 +87,17 @@ async function setup() {
   models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
   models.push(await loadModel('./3D Assets/Map Models & Assets/dust2.fbx', 'map'));
   //models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
+
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1;
+
+  //Skybox
+  const hdrLoader = new HDRLoader();
+  hdrLoader.load("3D Assets/Map Models & Assets/skyboxes/stary_sk.hdr", (texture) => {
+    texture.mapping = THREE.EquirectangularReflectionMapping;
+    scene.background = texture;
+    scene.environment = texture;
+  });
 }
 
 function draw() {
@@ -78,6 +107,8 @@ function draw() {
 
   updateDeltaTime();
   renderScene();
+
+  animate();
 }
 
 function renderScene() {
@@ -122,7 +153,7 @@ function loadModel(path, modelType = 'character') {
   }
 
   return new Promise((resolve, reject) => {
-    loader.load(path, (object) => {
+    fbxModelLoader.load(path, (object) => {
       object.scale.setScalar(scale);
       object.position.set(modelX, 0, 0);
 
@@ -212,5 +243,13 @@ function loadModel(path, modelType = 'character') {
     }
     );
   });
+}
 
+function animate() {
+  requestAnimationFrame(animate);
+
+  const delta = clock.getDelta();
+  mixer.update(delta);
+
+  renderer.render(scene, camera);
 }
