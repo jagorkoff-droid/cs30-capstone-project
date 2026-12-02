@@ -7,14 +7,16 @@ export class Player {
 
     this.camera.rotation.order = "YXZ";
 
-    this.dustSpawn = new THREE.Vector3(0, 1.7, 5)
-    this.stormSpawn = new THREE.Vector3(-160, 1.7, 5)
+    this.dustSpawn = new THREE.Vector3(0, 1.7, 5);
+    this.stormSpawn = new THREE.Vector3(-160, 1.7, 5);
+    this.currentSpawn = this.dustSpawn;
 
-    this.position = this.dustSpawn;
+    // .clone() to prevent spawn coordniates from changing as you move
+    this.position = this.currentSpawn.clone();
     this.velocity = new THREE.Vector3(0, 0, 0);
     this.onGround = true;
     this.hasTouchedMap = false;
-    this.lowBuffer = -100;
+    this.lowBuffer = -20;
 
     this.radius = 0.7;
     this.standHeight = 1.8;
@@ -162,9 +164,11 @@ export class Player {
       this.onGround = true;
     }
     else if (this.position.y <= this.lowBuffer + this.currentHeight) {
-      this.position.y = this.lowBuffer + this.currentHeight;
+      this.position.copy(this.currentSpawn);
+      this.camera.position.copy(this.currentSpawn);
       this.velocity.y = 0;
       this.onGround = true;
+      this.hasTouchedMap = false;
     }
 
     // Smooth camera height changes
