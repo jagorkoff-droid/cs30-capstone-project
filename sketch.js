@@ -9,6 +9,9 @@
 
 import { Player } from "./player.js";
 
+// Choose "dust" or "sto"
+export const world = "dust";
+
 const PLAYER_MODEL_SCALE = 0.00028;
 const CHARACTER_SPACING = 2;
 
@@ -23,6 +26,8 @@ let mapColliders = [];
 
 let models = [];
 let nextCharacterX = 0;
+
+let skybox = "";
 
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
@@ -71,12 +76,6 @@ async function setup() {
   // Moves the cameras 5 units backward along the z-axis, ensuring it is not stuck at the centre (0, 0, 0) of the world
   playerCamera.position.z = 5;
 
-  // Light
-  const sun = new THREE.DirectionalLight(0xffffff, 2);
-  sun.position.set(10, 20, 10);
-  scene.add(sun);
-  scene.add(new THREE.AmbientLight(0xffffff, 0.3));
-
   // Player
   player = new Player(playerCamera);
   console.log('made player');
@@ -85,15 +84,23 @@ async function setup() {
   models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
   models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
   models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
-  models.push(await loadModel('./3D Assets/Map Models & Assets/dust2.fbx', 'map'));
-  //models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
 
+  // Load maps
+  if (world === "dust") {
+    models.push(await loadModel('./3D Assets/Map Models & Assets/dust2.fbx', 'map'));
+    skybox = "3D Assets/Map Models & Assets/skyboxes/starry_sky.hdr";
+  }
+  else if (world === "storm") {
+    models.push(await loadModel('./3D Assets/Map Models & Assets/storm.fbx', 'map'));
+    skybox = "3D Assets/Map Models & Assets/skyboxes/night_sky.hdr";
+  }
+
+  // Skybox
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1;
 
-  //Skybox
   const hdrLoader = new HDRLoader();
-  hdrLoader.load("3D Assets/Map Models & Assets/skyboxes/stary_sk.hdr", (texture) => {
+  hdrLoader.load(skybox, (texture) => {
     texture.mapping = THREE.EquirectangularReflectionMapping;
     scene.background = texture;
     scene.environment = texture;
@@ -108,7 +115,7 @@ function draw() {
   updateDeltaTime();
   renderScene();
 
-  animate();
+  // animate();
 }
 
 function renderScene() {

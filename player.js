@@ -1,6 +1,8 @@
 // Player handler module
 // Handles first-person looking, WASD movement, sprinting, crouching, jumping, and potentially simple collisions
 
+import { world } from "./sketch.js";
+
 export class Player {
   constructor(playerCamera) {
     this.camera = playerCamera;
@@ -9,7 +11,13 @@ export class Player {
 
     this.dustSpawn = new THREE.Vector3(0, 1.7, 5);
     this.stormSpawn = new THREE.Vector3(-160, 1.7, 5);
-    this.currentSpawn = this.dustSpawn;
+
+    if (world === "dust") {
+      this.currentSpawn = this.dustSpawn;
+    }
+    else if (world === "storm") {
+      this.currentSpawn = this.stormSpawn;
+    }
 
     // .clone() to prevent spawn coordniates from changing as you move
     this.position = this.currentSpawn.clone();
