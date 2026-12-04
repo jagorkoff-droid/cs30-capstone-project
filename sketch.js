@@ -9,11 +9,12 @@
 
 import { Player } from "./player.js";
 
-// Choose "dust" or "sto"
+// Choose "dust" or "storm"
 export const world = "dust";
 
 const PLAYER_MODEL_SCALE = 0.00028;
 const CHARACTER_SPACING = 2;
+const CHARACTERMODELS = 2;
 
 let gui;
 let scene;
@@ -36,6 +37,8 @@ const fbxModelLoader = new window.FBXLoader(manager);
 let animationMixers = [];
 let animationDeltaTime;
 
+let crosshairDefault;
+
 let animationFiles = [
   '3D Assets/Character Models/rig-animations/run-forward.json',
   '3D Assets/Character Models/rig-animations/rifle-idle.json',
@@ -44,7 +47,6 @@ let animationFiles = [
 ];
 
 let animationClips = [];
-  
 
 async function setup() {
   // p5.js
@@ -56,6 +58,8 @@ async function setup() {
   gui.style('z-index', '1');
   // Makes the p5.js canvas invisible to clicks, making you start in the Three.js gameplay mode
   gui.style('pointer-events', 'none');
+  // Crosshair
+  crosshairDefault = await loadImage("2D Assets/Crosshairs/crosshair.png");
 
 
   // Three.js
@@ -77,10 +81,10 @@ async function setup() {
   player = new Player(playerCamera);
   console.log('made player');
 
-  models.push(await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character'));
+  models.push(await loadModel('./3D Assets/Character Models/phoenix.fbx', 'player'));
   models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
-  models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
-  models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
+  //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
+  //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
   // Load maps
   if (world === "dust") {
@@ -108,7 +112,7 @@ async function setup() {
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
 
   //make an animation mixer for each model
-  for (let i=0; i<4; i++) {
+  for (let i=0; i<CHARACTERMODELS; i++) {
     animationMixers[i] = new THREE.AnimationMixer(models[i]);
   }
 
@@ -135,8 +139,12 @@ function draw() {
   }
 
   renderScene();
+  
+  displayCrosshair();
 
-  drawCrosshair();
+  console.log()
+  
+  moveCharacterModel();
 }
 
 function renderScene() {
@@ -162,10 +170,12 @@ if (!document.querySelector('canvas')) {
 function loadModel(path, modelType = 'character') {
   let scale;
   let modelX;
+  let modelY = 0;
 
   if (modelType === 'character') {
     scale = PLAYER_MODEL_SCALE;
     modelX = nextCharacterX;
+    modelY = 0.1;
     nextCharacterX += CHARACTER_SPACING;
   }
 
@@ -179,15 +189,16 @@ function loadModel(path, modelType = 'character') {
       modelX = -140;
     }
   }
+  else if (modelType === 'player') {
+    scale = PLAYER_MODEL_SCALE;
+    modelX = 5;
+    modelY = 0.1;
+  }
 
   return new Promise(function(resolve, reject) {
     fbxModelLoader.load(path, function(object) {
       object.scale.setScalar(scale);
-      object.position.set(modelX, 0, 0);
-
-      if (modelType === "character") {
-        colliders.push(object);
-      }
+      object.position.set(modelX, modelY, 0);
 
       object.traverse(function(child) {
         if (!child.isMesh) {
@@ -306,38 +317,39 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
 
 window.keyPressed = function(){
   if (key === '1') {
-    for (let i=0; i<4; i++) {
+    for (let i=0; i<CHARACTERMODELS; i++) {
       playAnimation(i, 0); //run forward
     }
   }
 
   if (key === '2') {
-    for (let i=0; i<4; i++) {
+    for (let i=0; i<CHARACTERMODELS; i++) {
       playAnimation(i, 1); //rifle idle
     }
   }
 
   if (key === '3') {
-    for (let i=0; i<4; i++) {
+    for (let i=0; i<CHARACTERMODELS; i++) {
       playAnimation(i, 2); //rifle jump
     }
   }
 
   if (key === '4') {
-    for (let i=0; i<4; i++) {
+    for (let i=0; i<CHARACTERMODELS; i++) {
     playAnimation(i, 3); //death
     }
   }
 }
 
+function displayCrosshair() {
+  push();
 
-function drawCrosshair() {
-  noStroke();
-  fill('white');
-  rect(width/2- 25, height/2, 50, 3);
-  rect(width/2- 3, height/2 - 25, 4, 50);
+  imageMode(CENTER);
+  image(crosshairDefault, width/2, height/2);
 
-  //delete later tjhis is just to remember
-  textSize(30);
-  text('press 1, 2, 3, 4 to toggle animations', width/2, height*3/4);
+  pop();
+}
+
+function moveCharacterModel() {
+  
 }
