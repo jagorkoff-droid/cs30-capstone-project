@@ -33,20 +33,17 @@ const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
 const fbxModelLoader = new window.FBXLoader(manager);
 
-const animLoader = new THREE.AnimationLoader();
-const animMixer = new THREE.AnimationMixer();
+let animationMixers = [];
+let animationDeltaTime;
 
-animLoader.load(
-  '3D Assets/Character Models/animations-phoenix/PhoenixRunFwd.json', 
-    (frames) => {
-      if (frames.length > 0) {
-  if (frames.length > 0) {
-        const action = animMixer.clipAction(frames[0]);
-        action.play();
-      }
-    }
-  }
-);
+let animationFiles = [
+  '3D Assets/Character Models/rig-animations/run-forward.json',
+  '3D Assets/Character Models/rig-animations/rifle-idle.json',
+  '3D Assets/Character Models/rig-animations/rifle-jump.json',
+  '3D Assets/Character Models/rig-animations/death.json'
+];
+
+let animationClips = [];
   
 
 async function setup() {
@@ -105,7 +102,22 @@ async function setup() {
     scene.background = texture;
     scene.environment = texture;
   });
+
+
+  //animation code, run for every model in the array 
+  animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
+
+  //make an animation mixer for each model
+  for (let i=0; i<4; i++) {
+    animationMixers[i] = new THREE.AnimationMixer(models[i]);
+  }
+
+  //play idle animation for each character
+  for (let i=0; i<animationMixers.length; i++) {
+    animationMixers[i].clipAction(animationClips[1]).play();
+  }
 }
+  
 
 function draw() {
   if (!player) {
@@ -113,9 +125,18 @@ function draw() {
   }
 
   updateDeltaTime();
+
+  //prevent large animation jumps, 
+  animationDeltaTime = deltaTime/1000;
+  
+  //update the animations
+  for (let i=0; i<animationMixers.length; i++) {
+    animationMixers[i].update(animationDeltaTime);
+  }
+
   renderScene();
 
-  // animate();
+  drawCrosshair();
 }
 
 function renderScene() {
@@ -159,8 +180,8 @@ function loadModel(path, modelType = 'character') {
     }
   }
 
-  return new Promise((resolve, reject) => {
-    fbxModelLoader.load(path, (object) => {
+  return new Promise(function(resolve, reject) {
+    fbxModelLoader.load(path, function(object) {
       object.scale.setScalar(scale);
       object.position.set(modelX, 0, 0);
 
@@ -168,7 +189,7 @@ function loadModel(path, modelType = 'character') {
         colliders.push(object);
       }
 
-      object.traverse((child) => {
+      object.traverse(function(child) {
         if (!child.isMesh) {
           return;
         }
@@ -186,7 +207,7 @@ function loadModel(path, modelType = 'character') {
         }
 
         // Change the materials so that they aren't inside out
-        mats.forEach((material) => {
+        mats.forEach(function(material) {
           material.transparent = false;
           material.side = THREE.DoubleSide;
           material.color.set(0xffffff);
@@ -215,11 +236,11 @@ function loadModel(path, modelType = 'character') {
 
       scene.add(object);
       // Since the maps are so large and have lots of different textures, add a delay so it has time to load them all, otherwise it results in streaky bad texture mapping
-      setTimeout(() => {
+      setTimeout(() =>{
         if (modelType !== 'map') {
           return;
         }
-        object.traverse((child) => {
+        object.traverse(function(child) {
           if (!child.isMesh) {
             return;
           }
@@ -231,7 +252,7 @@ function loadModel(path, modelType = 'character') {
           else {
             mats = [child.material];
           }
-          mats.forEach((material) => {
+          mats.forEach(function(material) {
             if (material.map) {
               material.map.wrapS = THREE.RepeatWrapping;
               material.map.wrapT = THREE.RepeatWrapping;
@@ -252,11 +273,71 @@ function loadModel(path, modelType = 'character') {
   });
 }
 
-function animate() {
-  requestAnimationFrame(animate);
+function loadAnimation(animationFile) {
+  const animLoader = new THREE.AnimationLoader();
 
-  const delta = clock.getDelta();
-  mixer.update(delta);
+  return new Promise(function(resolve, reject) {
+    animLoader.load(animationFile, function(frames) {
+        if (frames.length > 0) {
+          resolve(frames[0]);
+        }
+        else {
+          reject(new Error('no animation found' + animationFile));
+        }
+      },
+      undefined,
+      function(error) {
+        reject(error);
+      }
+    );
+  });
+}
 
-  renderer.render(scene, camera);
+
+function playAnimation(characterIndexNumber, animationIndexNumber) {
+  let mixer = animationMixers[characterIndexNumber];
+
+  mixer.stopAllAction();
+
+  let action = mixer.clipAction(animationClips[animationIndexNumber]);
+
+  action.play();
+}
+
+window.keyPressed = function(){
+  if (key === '1') {
+    for (let i=0; i<4; i++) {
+      playAnimation(i, 0); //run forward
+    }
+  }
+
+  if (key === '2') {
+    for (let i=0; i<4; i++) {
+      playAnimation(i, 1); //rifle idle
+    }
+  }
+
+  if (key === '3') {
+    for (let i=0; i<4; i++) {
+      playAnimation(i, 2); //rifle jump
+    }
+  }
+
+  if (key === '4') {
+    for (let i=0; i<4; i++) {
+    playAnimation(i, 3); //death
+    }
+  }
+}
+
+
+function drawCrosshair() {
+  noStroke();
+  fill('white');
+  rect(width/2- 25, height/2, 50, 3);
+  rect(width/2- 3, height/2 - 25, 4, 50);
+
+  //delete later tjhis is just to remember
+  textSize(30);
+  text('press 1, 2, 3, 4 to toggle animations', width/2, height*3/4);
 }
