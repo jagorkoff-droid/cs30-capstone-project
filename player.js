@@ -4,8 +4,10 @@
 import { world } from "./sketch.js";
 
 export class Player {
-  constructor(playerCamera) {
+  constructor(playerCamera, rendererCanvas, crosshairs) {
     this.camera = playerCamera;
+    this.rendererCanvas = rendererCanvas;
+    this.crosshairs = crosshairs;
 
     this.camera.rotation.order = "YXZ";
 
@@ -31,8 +33,8 @@ export class Player {
     this.crouchHeight = 0.9;
     this.currentHeight = this.standHeight;
 
-    this.walkSpeed = 8;
-    this.sprintSpeed = 10;
+    this.walkSpeed = 6;
+    this.sprintSpeed = 8;
     this.crouchSpeed = 4;
     this.jumpForce = 9;
     this.gravity = 28;
@@ -42,10 +44,46 @@ export class Player {
     this.sensitivity = 0.005;
 
     this.raycaster = new THREE.Raycaster();
+    this.wallDirections = [];
+    this.directionalRaycasterNumber = 16;
+
+    for (let i = 0; i < this.directionalRaycasterNumber; i++) {
+      const angle = i * PI * 2 / this.directionalRaycasterNumber;
+      this.wallDirections.push(new THREE.Vector3(cos(angle), 0, sin(angle)));
+    }
 
     // Object that tracks which keys are currently being held down
     this.keys = {};
+    this.pointerLocked = false;
+
+    this.currentWeapon = "none";
+    this.weapons = ["rifle", "pistol", "shotgun", "knife"];
+    this.currentWeaponIndex = -1;
+    this.lastWeaponSwitch = 0;
+    this.weaponSwitchCooldown = 750;
+
     this.createControls();
+  }
+
+  displayCrosshair() {
+    clear();
+
+    if (!this.isPointerLocked()) {
+      return;
+    }
+
+    const crosshair = this.crosshairs[this.currentWeapon];
+
+    if (!crosshair || crosshair === "none") {
+      return;
+    }
+
+    push();
+
+    imageMode(CENTER);
+    image(crosshair, width/2, height/2);
+
+    pop();
   }
 
   createControls() {
@@ -61,17 +99,54 @@ export class Player {
 
     // Clicking anywhere on the webpage will lock the cursor to the centre of the screen to ensure it does not leave the window
     document.addEventListener("click", () => {
-      if (document.pointerLockElement !== document.body) {
-        document.body.requestPointerLock();
+      if (!this.isPointerLocked()) {
+        this.requestPointerLock();
       }
     });
 
     // Only rotates the camera when the mouse is locked, movementX and movementY measure how many pixels the mouse has moved since the previous frame
     document.addEventListener("mousemove", (event) => {
-      if (document.pointerLockElement === document.body) {
+      if (this.isPointerLocked()) {
         this.rotateCamera(event.movementX, event.movementY);
       }
     });
+
+    // Scroll for weapon
+    window.addEventListener("wheel", (event) => {
+      if (this.isPointerLocked()) {
+        if (millis() - this.lastWeaponSwitch < this.weaponSwitchCooldown) {
+          return;
+        }
+
+        if(event.deltaY > 0) {
+          this.currentWeaponIndex--;
+        }
+        else if (event.deltaY < 0) {
+          this.currentWeaponIndex++;
+        }
+
+        if (this.currentWeaponIndex >= this.weapons.length) {
+          this.currentWeaponIndex = 0;
+        }
+        else if (this.currentWeaponIndex < 0) {
+          this.currentWeaponIndex = this.weapons.length - 1;
+        }
+
+        this.currentWeapon = this.weapons[this.currentWeaponIndex];
+
+        this.lastWeaponSwitch = millis();
+      }
+    });
+  }
+
+  isPointerLocked() {
+    return document.pointerLockElement === this.rendererCanvas;
+  }
+
+  requestPointerLock() {
+    if (this.rendererCanvas) {
+      this.rendererCanvas.requestPointerLock();
+    }
   }
 
   rotateCamera(dx, dy) {
@@ -163,6 +238,7 @@ export class Player {
     this.position.y += this.velocity.y * deltaTime;
     this.resolveCollisions(colliders, "y");
 
+    this.resolveMapCeiling(mapColliders);
     this.resolveMapFloor(mapColliders);
 
     // Keep on floor
@@ -184,6 +260,8 @@ export class Player {
 
     // Sets the player's updated 3D coordinates directly onto the Three.js camera
     this.camera.position.set(this.position.x, this.camera.position.y, this.position.z);
+
+    this.displayCrosshair();
   }
 
   resolveCollisions(colliders, axis) {
@@ -236,34 +314,21 @@ export class Player {
   }
 
   resolveMapWalls(mapColliders) {
-    const wallDirections = [
-      new THREE.Vector3(1, 0, 0),
-      new THREE.Vector3(-1, 0, 0),
-      new THREE.Vector3(0, 0, 1),
-      new THREE.Vector3(0, 0, -1),
-      new THREE.Vector3(0.707, 0, 0.707),
-      new THREE.Vector3(-0.707, 0, 0.707),
-      new THREE.Vector3(0.707, 0, -0.707),
-      new THREE.Vector3(-0.707, 0, -0.707),
-    ];
-
     const bottomHeight = this.onGround ? 0.6 : 0.55;
     const checkHeights = [this.position.y - this.currentHeight + bottomHeight, this.position.y - this.currentHeight * 0.5, this.position.y - 0.1];
 
     // Collision checks twice per frame to stop gettng squeezed in tight spaces
-    for (let check = 0; check < 2; check++) {
-      for (let y of checkHeights) {
-        for (let direction of wallDirections) {
-          this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
-          this.raycaster.far = this.radius;
+    for (let y of checkHeights) {
+      for (let direction of this.wallDirections) {
+        this.raycaster.set(new THREE.Vector3(this.position.x, y, this.position.z), direction);
+        this.raycaster.far = this.radius;
 
-          // Checks for intersection, does not check child elements, returns intersection points array
-          const hits = this.raycaster.intersectObjects(mapColliders, false);
+        // Checks for intersection, does not check child elements, returns intersection points array
+        const hits = this.raycaster.intersectObjects(mapColliders, false);
 
-          if (hits.length > 0) {
-            const pushBack = this.radius - hits[0].distance;
-            this.position.addScaledVector(direction, -pushBack);
-          }
+        if (hits.length > 0) {
+          const pushBack = this.radius - hits[0].distance;
+          this.position.addScaledVector(direction, -pushBack);
         }
       }
     }
@@ -281,6 +346,20 @@ export class Player {
       this.velocity.y = 0;
       this.onGround = true;
       this.hasTouchedMap = true;
+    }
+  }
+
+  resolveMapCeiling(mapColliders) {
+    const origin = new THREE.Vector3(this.position.x, this.position.y - this.currentHeight * 0.5, this.position.z);
+    this.raycaster.set(origin, new THREE.Vector3(0, 1, 0));
+    // Chest to just above head
+    this.raycaster.far = this.currentHeight * 0.5 + 0.05;
+
+    const hits = this.raycaster.intersectObjects(mapColliders, false);
+    if (hits.length > 0 && this.velocity.y > 0) {
+      // Kill upward velocity while snapping head just below ceiling surface
+      this.position.y = hits[0].point.y - 0.01;
+      this.velocity.y = 0;
     }
   }
 }

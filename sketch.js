@@ -22,11 +22,18 @@ let playerCamera;
 let renderer;
 
 let player;
+let playerModel;
+
 let colliders = [];
 let mapColliders = [];
 
 let models = [];
 let nextCharacterX = 0;
+
+let crosshairs;
+let crosshairDefault;
+let crosshairShotgun;
+let crosshairKnife;
 
 let skybox = "";
 
@@ -36,8 +43,6 @@ const fbxModelLoader = new window.FBXLoader(manager);
 
 let animationMixers = [];
 let animationDeltaTime;
-
-let crosshairDefault;
 
 let animationFiles = [
   '3D Assets/Character Models/rig-animations/run-forward.json',
@@ -58,8 +63,6 @@ async function setup() {
   gui.style('z-index', '1');
   // Makes the p5.js canvas invisible to clicks, making you start in the Three.js gameplay mode
   gui.style('pointer-events', 'none');
-  // Crosshair
-  crosshairDefault = await loadImage("2D Assets/Crosshairs/crosshair.png");
 
 
   // Three.js
@@ -76,15 +79,6 @@ async function setup() {
   document.body.appendChild(renderer.domElement);
   // Moves the cameras 5 units backward along the z-axis, ensuring it is not stuck at the centre (0, 0, 0) of the world
   playerCamera.position.z = 5;
-
-  // Player
-  player = new Player(playerCamera);
-  console.log('made player');
-
-  models.push(await loadModel('./3D Assets/Character Models/phoenix.fbx', 'player'));
-  models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
-  //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
-  //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
   // Load maps
   if (world === "dust") {
@@ -107,19 +101,36 @@ async function setup() {
     scene.environment = texture;
   });
 
+  // Crosshairs
+  crosshairDefault = await loadImage("2D Assets/Crosshairs/crosshair-default.png");
+  crosshairShotgun = await loadImage("2D Assets/Crosshairs/crosshair-shotgun.png");
+  crosshairKnife = await loadImage("2D Assets/Crosshairs/crosshair-knife.png");
+
+  crosshairs = {
+    none: "none",
+    rifle: crosshairDefault,
+    pistol: crosshairDefault,
+    shotgun: crosshairShotgun,
+    knife: crosshairKnife,
+  };
+
+  // Player
+  player = new Player(playerCamera, renderer.domElement, crosshairs);
+
+  playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'player');
+  models.push(playerModel);
+  // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
+  //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
+  //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
   //animation code, run for every model in the array 
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
 
   //make an animation mixer for each model
-  for (let i=0; i<CHARACTERMODELS; i++) {
-    animationMixers[i] = new THREE.AnimationMixer(models[i]);
-  }
+  animationMixers[0] = new THREE.AnimationMixer(playerModel);
 
   //play idle animation for each character
-  for (let i=0; i<animationMixers.length; i++) {
-    animationMixers[i].clipAction(animationClips[1]).play();
-  }
+  animationMixers[0].clipAction(animationClips[0]).play();
 }
   
 
@@ -138,13 +149,9 @@ function draw() {
     animationMixers[i].update(animationDeltaTime);
   }
 
-  renderScene();
-  
-  displayCrosshair();
-
-  console.log()
-  
   moveCharacterModel();
+
+  renderScene();
 }
 
 function renderScene() {
@@ -289,17 +296,17 @@ function loadAnimation(animationFile) {
 
   return new Promise(function(resolve, reject) {
     animLoader.load(animationFile, function(frames) {
-        if (frames.length > 0) {
-          resolve(frames[0]);
-        }
-        else {
-          reject(new Error('no animation found' + animationFile));
-        }
-      },
-      undefined,
-      function(error) {
-        reject(error);
+      if (frames.length > 0) {
+        resolve(frames[0]);
       }
+      else {
+        reject(new Error('no animation found' + animationFile));
+      }
+    },
+    undefined,
+    function(error) {
+      reject(error);
+    }
     );
   });
 }
@@ -317,39 +324,32 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
 
 window.keyPressed = function(){
   if (key === '1') {
-    for (let i=0; i<CHARACTERMODELS; i++) {
+    for (let i=0; i<animationMixers.length; i++) {
       playAnimation(i, 0); //run forward
     }
   }
 
   if (key === '2') {
-    for (let i=0; i<CHARACTERMODELS; i++) {
+    for (let i=0; i<animationMixers.length; i++) {
       playAnimation(i, 1); //rifle idle
     }
   }
 
   if (key === '3') {
-    for (let i=0; i<CHARACTERMODELS; i++) {
+    for (let i=0; i<animationMixers.length; i++) {
       playAnimation(i, 2); //rifle jump
     }
   }
 
   if (key === '4') {
-    for (let i=0; i<CHARACTERMODELS; i++) {
-    playAnimation(i, 3); //death
+    for (let i=0; i<animationMixers.length; i++) {
+      playAnimation(i, 3); //death
     }
   }
-}
-
-function displayCrosshair() {
-  push();
-
-  imageMode(CENTER);
-  image(crosshairDefault, width/2, height/2);
-
-  pop();
-}
+};
 
 function moveCharacterModel() {
-  
+  playerModel.position.set(player.position.x, player.position.y - player.currentHeight, player.position.z);
+
+  playerModel.rotation.y = player.yaw - PI/2 - PI/4;
 }
