@@ -23,6 +23,13 @@ let renderer;
 
 let player;
 let playerModel;
+let headBone;
+
+let isJumping = false;
+let jumpCooldown = 500;
+let lastJumpTime = 0;
+
+let currentAnimation = 1;
 
 let colliders = [];
 let mapColliders = [];
@@ -52,6 +59,7 @@ let animationFiles = [
 ];
 
 let animationClips = [];
+let lastAnimation;
 
 async function setup() {
   // p5.js
@@ -117,21 +125,40 @@ async function setup() {
   // Player
   player = new Player(playerCamera, renderer.domElement, crosshairs);
 
-  playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'player');
+  playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character');
   models.push(playerModel);
   // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
   //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
   //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
-  //animation code, run for every model in the array 
+  playerModel.traverse(function(characterRig) {
+  if (characterRig.isBone) {
+    if (characterRig.name.includes("mixamorigHead")) {
+      headBone = characterRig;
+    }
+  }
+});
+
+  //animation code
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
 
-  //make an animation mixer for each model
   animationMixers[0] = new THREE.AnimationMixer(playerModel);
 
-  //play idle animation for each character
-  animationMixers[0].clipAction(animationClips[0]).play();
+  animationMixers[0].addEventListener('finished', function(event) {
+
+  //if jumping
+  if (event.action.getClip() === animationClips[2]) {
+
+    //play last atnimation
+    playAnimation(0, lastAnimation);
+    isJumping = false;
+  }
+});
+//play idle animation
+playAnimation(0, 1);
+lastAnimation = 1;
 }
+
   
 
 function draw() {
@@ -152,6 +179,18 @@ function draw() {
   moveCharacterModel();
 
   renderScene();
+
+  //TEMPORARY DELETE THIS AND MAKE REAL FUNCTION
+  if (isJumping === false) {
+    if (keyIsDown('w')) {
+      playAnimation(0, 0);
+      lastAnimation = 0;
+    }
+    else {
+      playAnimation(0, 1); //return to idle
+      lastAnimation = 1;
+    }
+  }
 }
 
 function renderScene() {
@@ -198,7 +237,7 @@ function loadModel(path, modelType = 'character') {
   }
   else if (modelType === 'player') {
     scale = PLAYER_MODEL_SCALE;
-    modelX = 5;
+    modelX = 0;
     modelY = 0.1;
   }
 
@@ -313,31 +352,37 @@ function loadAnimation(animationFile) {
 
 
 function playAnimation(characterIndexNumber, animationIndexNumber) {
+  if (currentAnimation === animationIndexNumber) {
+    return;
+  }
+
   let mixer = animationMixers[characterIndexNumber];
-
   mixer.stopAllAction();
-
   let action = mixer.clipAction(animationClips[animationIndexNumber]);
 
+  if (animationIndexNumber === 2 || animationIndexNumber === 3) {
+    action.setLoop(THREE.LoopOnce);
+    action.clampWhenFinished = true;
+  }
+  else {
+    action.setLoop(THREE.LoopRepeat);
+  }
+
   action.play();
+
+  currentAnimation = animationIndexNumber;
 }
 
 window.keyPressed = function(){
-  if (key === '1') {
-    for (let i=0; i<animationMixers.length; i++) {
-      playAnimation(i, 0); //run forward
-    }
-  }
+  if (key === ' ') {
+    if (isJumping === false && millis() - lastJumpTime >= jumpCooldown) {
+      lastAnimation = currentAnimation;
+      isJumping = true;
+      lastJumpTime = millis();
 
-  if (key === '2') {
-    for (let i=0; i<animationMixers.length; i++) {
-      playAnimation(i, 1); //rifle idle
-    }
-  }
-
-  if (key === '3') {
-    for (let i=0; i<animationMixers.length; i++) {
-      playAnimation(i, 2); //rifle jump
+      for (let i=0; i<animationMixers.length; i++) {
+        playAnimation(i, 2); //rifle jump
+      }
     }
   }
 
@@ -349,7 +394,20 @@ window.keyPressed = function(){
 };
 
 function moveCharacterModel() {
-  playerModel.position.set(player.position.x, player.position.y - player.currentHeight, player.position.z);
 
+  playerModel.position.set(player.position.x, player.position.y - player.currentHeight, player.position.z);
   playerModel.rotation.y = player.yaw - PI/2 - PI/4;
+
+  if (headBone) {
+    let headPosition = new THREE.Vector3();
+    headBone.getWorldPosition(headPosition);
+
+    playerCamera.position.copy(headPosition);
+
+    let offset = new THREE.Vector3(0, 0, -0.25);
+
+    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
+
+    playerCamera.position.add(offset); 
+  }
 }
