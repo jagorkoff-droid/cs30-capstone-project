@@ -132,12 +132,12 @@ async function setup() {
   //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
   playerModel.traverse(function(characterRig) {
-  if (characterRig.isBone) {
-    if (characterRig.name.includes("mixamorigHead")) {
-      headBone = characterRig;
+    if (characterRig.isBone) {
+      if (characterRig.name.includes("mixamorigHead")) {
+        headBone = characterRig;
+      }
     }
-  }
-});
+  });
 
   //animation code
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
@@ -146,17 +146,17 @@ async function setup() {
 
   animationMixers[0].addEventListener('finished', function(event) {
 
-  //if jumping
-  if (event.action.getClip() === animationClips[2]) {
+    //if jumping
+    if (event.action.getClip() === animationClips[2]) {
 
-    //play last atnimation
-    playAnimation(0, lastAnimation);
-    isJumping = false;
-  }
-});
-//play idle animation
-playAnimation(0, 1);
-lastAnimation = 1;
+      //play last atnimation
+      playAnimation(0, lastAnimation);
+      isJumping = false;
+    }
+  });
+  //play idle animation
+  playAnimation(0, 1);
+  lastAnimation = 1;
 }
 
   
