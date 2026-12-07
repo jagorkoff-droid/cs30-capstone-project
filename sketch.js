@@ -53,9 +53,11 @@ let animationDeltaTime;
 
 let animationFiles = [
   '3D Assets/Character Models/rig-animations/run-forward.json',
-  '3D Assets/Character Models/rig-animations/rifle-idle.json',
+  '3D Assets/Character Models/rig-animations/rifle-ready.json',
   '3D Assets/Character Models/rig-animations/rifle-jump.json',
-  '3D Assets/Character Models/rig-animations/death.json'
+  '3D Assets/Character Models/rig-animations/death.json',
+  '3D Assets/Character Models/rig-animations/walk-forward.json'
+  
 ];
 
 let animationClips = [];
