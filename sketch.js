@@ -14,7 +14,6 @@ export const world = "dust";
 
 const PLAYER_MODEL_SCALE = 0.00028;
 const CHARACTER_SPACING = 2;
-const CHARACTERMODELS = 2;
 
 let gui;
 let scene;
@@ -23,11 +22,8 @@ let renderer;
 
 let player;
 let playerModel;
-let headBone;
 
 let isJumping = false;
-let jumpCooldown = 500;
-let lastJumpTime = 0;
 
 let currentAnimation = 1;
 
@@ -133,14 +129,7 @@ async function setup() {
   //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
   //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
-  playerModel.traverse(function(characterRig) {
-    if (characterRig.isBone) {
-      if (characterRig.name.includes("mixamorigHead")) {
-        headBone = characterRig;
-      }
-    }
-  });
-
+  
   //animation code
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
 
@@ -181,6 +170,8 @@ function draw() {
   moveCharacterModel();
 
   renderScene();
+
+  checkMovement();
 
   //TEMPORARY DELETE THIS AND MAKE REAL FUNCTION
   if (isJumping === false) {
@@ -370,46 +361,30 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
     action.setLoop(THREE.LoopRepeat);
   }
 
+  if (currentAnimation === 2) {
+    if (player.onGround === true) {
+      action.paused = true;
+      action.reset();
+    }
+  }
+
   action.play();
 
   currentAnimation = animationIndexNumber;
 }
 
-window.keyPressed = function(){
-  if (key === ' ') {
-    if (isJumping === false && millis() - lastJumpTime >= jumpCooldown) {
+function moveCharacterModel() {
+  playerModel.position.set(player.camera.position.x, player.camera.position.y - player.currentHeight, player.camera.position.z);
+  playerModel.rotation.y = player.yaw - PI/2 - PI/4;
+}
+
+function checkMovement() {
+  if (keyIsDown(' ')) {
+    if (player.onGround === true) {
       lastAnimation = currentAnimation;
       isJumping = true;
-      lastJumpTime = millis();
-
-      for (let i=0; i<animationMixers.length; i++) {
-        playAnimation(i, 2); //rifle jump
-      }
+      
+      playAnimation(0, 2); //rifle jump
     }
-  }
-
-  if (key === '4') {
-    for (let i=0; i<animationMixers.length; i++) {
-      playAnimation(i, 3); //death
-    }
-  }
-};
-
-function moveCharacterModel() {
-
-  playerModel.position.set(player.position.x, player.position.y - player.currentHeight, player.position.z);
-  playerModel.rotation.y = player.yaw - PI/2 - PI/4;
-
-  if (headBone) {
-    let headPosition = new THREE.Vector3();
-    headBone.getWorldPosition(headPosition);
-
-    playerCamera.position.copy(headPosition);
-
-    let offset = new THREE.Vector3(0, 0, -0.25);
-
-    offset.applyAxisAngle(new THREE.Vector3(0, 1, 0), player.yaw);
-
-    playerCamera.position.add(offset); 
   }
 }

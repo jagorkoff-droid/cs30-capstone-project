@@ -29,7 +29,7 @@ export class Player {
     this.lowBuffer = -20;
 
     this.radius = 0.7;
-    this.standHeight = 1.8;
+    this.standHeight = 1.6;
     this.crouchHeight = 0.9;
     this.currentHeight = this.standHeight;
 
@@ -37,8 +37,6 @@ export class Player {
     this.sprintSpeed = 8;
     this.crouchSpeed = 4;
     this.jumpForce = 9;
-    this.jumpCooldown = 500; 
-    this.lastJumpTime = 0;
     this.gravity = 28;
 
     this.yaw = 0;
@@ -216,16 +214,14 @@ export class Player {
     this.velocity.z = moveDirection.z * speed;
 
     // Jump
-    if (this.keys["Space"] && this.onGround && !isCrouching  && !this.keys["ShiftLeft"] && millis() - this.lastJumpTime >= this.jumpCooldown) {
+    if (this.keys["Space"] && this.onGround && !isCrouching  && !this.keys["ShiftLeft"]) {
       this.velocity.y = this.jumpForce;
       this.onGround = false;
-      this.lastJumpTime = millis();
     }
     //sprint jump
-    else if (this.keys["Space"] && this.onGround && !isCrouching && millis() - this.lastJumpTime >= this.jumpCooldown) {
+    else if (this.keys["Space"] && this.onGround && !isCrouching) {
       this.velocity.y = this.jumpForce * 1.15;
       this.onGround = false;
-      this.lastJumpTime = millis();
     }
     // Apply gravity
     this.velocity.y -= this.gravity * deltaTime;
