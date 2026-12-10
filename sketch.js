@@ -9,6 +9,18 @@
 
 import { Player } from "./player.js";
 
+// Multiplayer (optional for now)
+let socket = null;
+let multiplayerEnabled = true;
+let remotePlayerModels = {};
+let remoteAnimationMixers = {};
+let remoteCurrentAnimations = {};
+let remoteRunSpeeds = {};
+let multiplayerConnected = false;
+let multiplayerSendTimer = 0;
+
+const MULTIPLAYER_SERVER = "http://192.168.0.250:3001";
+
 // Choose "dust" or "storm"
 export const world = "dust";
 
@@ -23,9 +35,14 @@ let renderer;
 let player;
 let playerModel;
 
-let isJumping = false;
+let wasOnGround = true;
+let jumpedThisFrame = false;
 
-let currentAnimation = 1;
+let currentCharacterAnimation = -1;
+let lastAnimation = 1;
+
+let runAnimationSpeed = 1;
+const SPRINT_ANIMATION_SPEED = 1.4;
 
 let colliders = [];
 let mapColliders = [];
@@ -57,7 +74,6 @@ let animationFiles = [
 ];
 
 let animationClips = [];
-let lastAnimation;
 
 async function setup() {
   // p5.js
@@ -123,6 +139,8 @@ async function setup() {
   // Player
   player = new Player(playerCamera, renderer.domElement, crosshairs);
 
+  connectMultiplayer();
+
   playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character');
   models.push(playerModel);
   // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
@@ -130,27 +148,193 @@ async function setup() {
   //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
 
   
-  //animation code
+  // Animation code
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
 
   animationMixers[0] = new THREE.AnimationMixer(playerModel);
 
-  animationMixers[0].addEventListener('finished', function(event) {
-
-    //if jumping
-    if (event.action.getClip() === animationClips[2]) {
-
-      //play last atnimation
-      playAnimation(0, lastAnimation);
-      isJumping = false;
-    }
-  });
-  //play idle animation
+  // Start idle animation
   playAnimation(0, 1);
+
   lastAnimation = 1;
 }
 
-  
+function connectMultiplayer() {
+  // Multiplayer is currently optional, if Socket.IO is not loaded, stay offline
+  if (!multiplayerEnabled || typeof io === "undefined") {
+    console.log("Multiplayer unavailable. Running locally.");
+    return;
+  }
+
+  socket = io(MULTIPLAYER_SERVER, {
+    reconnection: true,
+    reconnectionAttempts: 3,
+    timeout: 300,
+  });
+
+  socket.on("connect", () => {
+    multiplayerConnected = true;
+    console.log("Connected to multiplayer server!");
+  });
+
+  socket.on("currentPlayers", (players) => {
+    console.log("Current players:", players);
+
+    for (const id in players) {
+      if (id !== socket.id) {
+        addRemotePlayer(players[id]);
+      }
+    }
+  });
+
+  socket.on("playerJoined", (newPlayer) => {
+    console.log("Player joined:", newPlayer.id);
+    addRemotePlayer(newPlayer);
+  });
+
+  socket.on("playerMoved", (updatedPlayer) => {
+    const model = remotePlayerModels[updatedPlayer.id];
+
+    if (!model) {
+      return;
+    }
+
+    model.position.set(
+      updatedPlayer.x,
+      updatedPlayer.y - 1.7,
+      updatedPlayer.z,
+    );
+
+    model.rotation.y = updatedPlayer.yaw - PI/2 - PI/4;
+
+    // Update animation
+    const newAnimation = updatedPlayer.animation;
+    const mixer = remoteAnimationMixers[updatedPlayer.id];
+
+    if (!mixer || newAnimation < 0 || newAnimation >= animationClips.length) {
+      return;
+    }
+
+    if (newAnimation !== remoteCurrentAnimations[updatedPlayer.id]) {
+      mixer.stopAllAction();
+
+      const action = mixer.clipAction(animationClips[newAnimation]);
+
+      if (newAnimation === 2) {
+        action.setLoop(THREE.LoopOnce);
+        action.clampWhenFinished = true;
+      }
+      else {
+        action.setLoop(THREE.LoopRepeat);
+      }
+
+      action.reset();
+      action.play();
+
+      remoteCurrentAnimations[updatedPlayer.id] = newAnimation;
+    }
+
+    // Update animatiion speed
+    if (mixer) {
+      const runAction = mixer.clipAction(animationClips[0]);
+      runAction.timeScale = updatedPlayer.speed;
+    }
+  });
+
+  socket.on("playerLeft", (playerId) => {
+    console.log("Player left:", playerId);
+
+    const model = remotePlayerModels[playerId];
+    const mixer = remoteAnimationMixers[playerId];
+
+    if (model) {
+      scene.remove(model);
+      delete remotePlayerModels[playerId];
+    }
+
+    if (mixer) {
+      mixer.stopAllAction();
+      delete remoteAnimationMixers[playerId];
+    }
+
+    delete remoteCurrentAnimations[playerId];
+    delete remoteRunSpeeds[playerId];
+  });
+
+  socket.on("connect_error", (error) => {
+    multiplayerConnected = false;
+    console.log("Multiplayer unavailable. Running locally.", error.message);
+  });
+
+  socket.on("disconnect", () => {
+    multiplayerConnected = false;
+    console.log("Disconnected from multiplayer server.");
+  });
+
+  socket.on("serverFull", () => {
+    console.log("The multiplayer server is full");
+  });
+}
+
+function sendPlayerPosition(dt) {
+  if (!multiplayerConnected || !socket || !player) {
+    return;
+  }
+
+  multiplayerSendTimer += dt;
+
+  // Send updates 20 times per second
+  if (multiplayerSendTimer < 1/60) {
+    return;
+  }
+
+  multiplayerSendTimer = 0;
+
+  const isMoving = player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyS"] || player.keys["KeyD"];
+  const isJumping = !player.onGround;
+  const isSprinting = player.keys["KeyW"] && player.keys["ShiftLeft"] && player.onGround;
+
+  let animation = isJumping ? 2 : (player.keys["KeyW"] ? 0 : 1);
+
+  socket.emit("playerMove", {
+    x: player.position.x,
+    y: player.position.y,
+    z: player.position.z,
+    yaw: player.yaw,
+    animation: animation,
+    speed: isSprinting ? SPRINT_ANIMATION_SPEED : 1,
+  });
+}
+
+async function addRemotePlayer(playerData) {
+  if (remotePlayerModels[playerData.id]) {
+    return;
+  }
+
+  const model = await loadModel("./3D Assets/Character Models/phoenix.fbx","player");
+
+  model.position.set(
+    playerData.x,
+    playerData.y - 1.7,
+    playerData.z,
+  );
+
+  model.rotation.y = playerData.yaw - PI/2 - PI/4;
+
+  remotePlayerModels[playerData.id] = model;
+
+  // Give this player their own animation mixer
+  const mixer = new THREE.AnimationMixer(model);
+  remoteAnimationMixers[playerData.id] = mixer;
+
+  // Start with idle animation
+  remoteCurrentAnimations[playerData.id] = 1;
+  remoteRunSpeeds[playerData.id] = 1;
+
+  const idleAction = mixer.clipAction(animationClips[1]);
+  idleAction.setLoop(THREE.LoopRepeat);
+  idleAction.play();
+}
 
 function draw() {
   if (!player) {
@@ -158,32 +342,25 @@ function draw() {
   }
 
   updateDeltaTime();
+  sendPlayerPosition(deltaTime / 1000);
+  checkMovement();
+  checkRunAndIdle();
 
-  //prevent large animation jumps, 
-  animationDeltaTime = deltaTime/1000;
+  // Prevent large animation jumps, 
+  animationDeltaTime = min(deltaTime/1000, 0.05);
+  updateRunAnimationSpeed(animationDeltaTime);
   
-  //update the animations
+  // Update the animations
   for (let i=0; i<animationMixers.length; i++) {
     animationMixers[i].update(animationDeltaTime);
   }
 
-  moveCharacterModel();
-
-  renderScene();
-
-  checkMovement();
-
-  //TEMPORARY DELETE THIS AND MAKE REAL FUNCTION
-  if (isJumping === false) {
-    if (keyIsDown('w')) {
-      playAnimation(0, 0);
-      lastAnimation = 0;
-    }
-    else {
-      playAnimation(0, 1); //return to idle
-      lastAnimation = 1;
-    }
+  for (const id in remoteAnimationMixers) {
+    remoteAnimationMixers[id].update(animationDeltaTime);
   }
+
+  moveCharacterModel();
+  renderScene();
 }
 
 function renderScene() {
@@ -345,12 +522,15 @@ function loadAnimation(animationFile) {
 
 
 function playAnimation(characterIndexNumber, animationIndexNumber) {
-  if (currentAnimation === animationIndexNumber) {
+  const isOneShot = animationIndexNumber === 2 || animationIndexNumber === 3;
+
+  if (!isOneShot && currentCharacterAnimation === animationIndexNumber) {
     return;
   }
 
   let mixer = animationMixers[characterIndexNumber];
   mixer.stopAllAction();
+
   let action = mixer.clipAction(animationClips[animationIndexNumber]);
 
   if (animationIndexNumber === 2 || animationIndexNumber === 3) {
@@ -361,16 +541,10 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
     action.setLoop(THREE.LoopRepeat);
   }
 
-  if (currentAnimation === 2) {
-    if (player.onGround === true) {
-      action.paused = true;
-      action.reset();
-    }
-  }
-
+  action.reset();
   action.play();
 
-  currentAnimation = animationIndexNumber;
+  currentCharacterAnimation = animationIndexNumber;
 }
 
 function moveCharacterModel() {
@@ -379,12 +553,46 @@ function moveCharacterModel() {
 }
 
 function checkMovement() {
-  if (keyIsDown(' ')) {
-    if (player.onGround === true) {
-      lastAnimation = currentAnimation;
-      isJumping = true;
-      
-      playAnimation(0, 2); //rifle jump
-    }
+  jumpedThisFrame = false;
+
+  const justJumped = wasOnGround && !player.onGround;
+  const justLanded = !wasOnGround && player.onGround;
+
+  if (justJumped) {
+    playAnimation(0, 2);
+    jumpedThisFrame = true;
   }
+  else if (justLanded) {
+    const groundAnimation = player.keys["KeyW"] ? 0 : 1;
+    playAnimation(0, groundAnimation);
+    lastAnimation = groundAnimation;
+  }
+
+  wasOnGround = player.onGround;
+}
+
+function checkRunAndIdle() {
+  if (!player.onGround || jumpedThisFrame) {
+    return;
+  }
+
+  if (player.keys["KeyW"]) {
+    playAnimation(0, 0);
+    lastAnimation = 0;
+  }
+  else {
+    playAnimation(0, 1);
+    lastAnimation = 1;
+  }
+}
+
+function updateRunAnimationSpeed(dt) {
+  const isSprinting = player.keys["KeyW"] && player.keys["ShiftLeft"] && player.onGround;
+
+  const targetSpeed = isSprinting ? SPRINT_ANIMATION_SPEED : 1;
+
+  runAnimationSpeed = THREE.MathUtils.damp(runAnimationSpeed, targetSpeed, 5, dt);
+
+  const runAction = animationMixers[0].clipAction(animationClips[0]);
+  runAction.timeScale = runAnimationSpeed;
 }

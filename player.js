@@ -33,8 +33,8 @@ export class Player {
     this.crouchHeight = 0.9;
     this.currentHeight = this.standHeight;
 
-    this.walkSpeed = 6;
-    this.sprintSpeed = 8;
+    this.walkSpeed = 5;
+    this.sprintSpeed = 7;
     this.crouchSpeed = 4;
     this.jumpForce = 9;
     this.gravity = 28;
@@ -168,7 +168,7 @@ export class Player {
     const targetHeight = isCrouching ? this.crouchHeight : this.standHeight;
     const previousHeight = this.currentHeight;
     // Smoothly blends currentHeight toward targetHeight rather than snapping instantly
-    this.currentHeight = lerp(this.currentHeight, targetHeight, min(1, deltaTime * 15));
+    this.currentHeight = THREE.MathUtils.damp(this.currentHeight, targetHeight, 15, deltaTime);
 
     // Keeps the player's feet planted on the floor while their camera lowers or rises
     if (this.onGround) {
@@ -257,7 +257,7 @@ export class Player {
     }
 
     // Smooth camera height changes
-    this.camera.position.y = lerp(this.camera.position.y, this.position.y, Math.min(1, 20 * deltaTime));
+    this.camera.position.y = THREE.MathUtils.damp(this.camera.position.y, this.position.y, 20, deltaTime);
 
     // Sets the player's updated 3D coordinates directly onto the Three.js camera
     this.camera.position.set(this.position.x, this.camera.position.y, this.position.z);
@@ -359,7 +359,7 @@ export class Player {
     const hits = this.raycaster.intersectObjects(mapColliders, false);
     if (hits.length > 0 && this.velocity.y > 0) {
       // Kill upward velocity while snapping head just below ceiling surface
-      this.position.y = hits[0].point.y - 0.01;
+      this.position.y = hits[0].point.y - 0.1;
       this.velocity.y = 0;
     }
   }
