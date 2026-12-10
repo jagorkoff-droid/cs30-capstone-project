@@ -19,7 +19,7 @@ let remoteRunSpeeds = {};
 let multiplayerConnected = false;
 let multiplayerSendTimer = 0;
 
-const MULTIPLAYER_SERVER = "http://192.168.0.250:3001";
+const MULTIPLAYER_SERVER = "http://142.165.122.133:3001";
 
 // Choose "dust" or "storm"
 export const world = "dust";
