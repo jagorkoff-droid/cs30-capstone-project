@@ -69,7 +69,10 @@ let animationFiles = [
   '3D Assets/Character Models/rig-animations/rifle-ready.json',
   '3D Assets/Character Models/rig-animations/rifle-jump.json',
   '3D Assets/Character Models/rig-animations/death.json',
-  '3D Assets/Character Models/rig-animations/walk-forward.json'
+  '3D Assets/Character Models/rig-animations/walk-forward.json',
+  '3D Assets/Character Models/rig-animations/rifle-run-backwards.json',
+  '3D Assets/Character Models/rig-animations/crouch-idle.json',
+  '3D Assets/Character Models/rig-animations/crouch-walk.json',
   
 ];
 
@@ -344,7 +347,7 @@ function draw() {
   updateDeltaTime();
   sendPlayerPosition(deltaTime / 1000);
   checkMovement();
-  checkRunAndIdle();
+  checkPlayerAnimation();
 
   // Prevent large animation jumps, 
   animationDeltaTime = min(deltaTime/1000, 0.05);
@@ -571,14 +574,34 @@ function checkMovement() {
   wasOnGround = player.onGround;
 }
 
-function checkRunAndIdle() {
+function checkPlayerAnimation() {
   if (!player.onGround || jumpedThisFrame) {
     return;
   }
 
-  if (player.keys["KeyW"]) {
-    playAnimation(0, 0);
-    lastAnimation = 0;
+  if (player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyD"]) {
+    if (player.keys["KeyC"]) {
+      playAnimation(0, 7);
+      lastAnimation = 7;
+    }
+    else {
+      playAnimation(0, 0);
+      lastAnimation = 0;
+    }
+  }
+  else if (player.keys["KeyS"]) {
+    if (player.keys["KeyC"]) {
+      playAnimation(0, 7);
+      lastAnimation = 7;
+    }
+    else {
+      playAnimation(0, 5);
+      lastAnimation = 5;    
+    }
+  }
+  else if (player.keys["KeyC"]) {
+    playAnimation(0, 6);
+    lastAnimation = 6;
   }
   else {
     playAnimation(0, 1);
