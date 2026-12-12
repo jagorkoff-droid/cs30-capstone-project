@@ -73,7 +73,6 @@ let animationFiles = [
   '3D Assets/Character Models/rig-animations/rifle-run-backwards.json',
   '3D Assets/Character Models/rig-animations/crouch-idle.json',
   '3D Assets/Character Models/rig-animations/crouch-walk.json',
-  
 ];
 
 let animationClips = [];
@@ -94,8 +93,8 @@ async function setup() {
 
   // 3D world container
   scene = new THREE.Scene();
-  // Player camera, FOV = 75 degrees, aspect ratio is set to ensure 3D image is not stretched, nothing closer than 0.1 units will render (near clipping), nothing farther than 1000 units will render (far clipping)
-  playerCamera = new THREE.PerspectiveCamera(75, windowWidth / windowHeight, 0.1, 1000);
+  // Player camera, FOV = 85 degrees, aspect ratio is set to ensure 3D image is not stretched, nothing closer than 0.1 units will render (near clipping), nothing farther than 1000 units will render (far clipping)
+  playerCamera = new THREE.PerspectiveCamera(85, windowWidth / windowHeight, 0.1, 1000);
   // 3D graphics engine, antialiasing smooths out jagged edges on 3D shapes
   renderer = new THREE.WebGLRenderer({antialias: true});
   // Makes Three.js 3D canvas fill entire browser window
@@ -142,8 +141,6 @@ async function setup() {
   // Player
   player = new Player(playerCamera, renderer.domElement, crosshairs);
 
-  connectMultiplayer();
-
   playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character');
   models.push(playerModel);
   // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
@@ -160,6 +157,8 @@ async function setup() {
   playAnimation(0, 1);
 
   lastAnimation = 1;
+
+  connectMultiplayer();
 }
 
 function connectMultiplayer() {
@@ -197,21 +196,23 @@ function connectMultiplayer() {
 
   socket.on("playerMoved", (updatedPlayer) => {
     const model = remotePlayerModels[updatedPlayer.id];
+    const newAnimation = updatedPlayer.animation;
 
     if (!model) {
       return;
     }
 
+    const crouchOffset = (newAnimation === 6 || newAnimation === 7) ? 0.8: 0;
+
     model.position.set(
       updatedPlayer.x,
-      updatedPlayer.y - 1.7,
+      updatedPlayer.y - 1.7 + 0.2 + crouchOffset,
       updatedPlayer.z,
     );
 
-    model.rotation.y = updatedPlayer.yaw - PI/2 - PI/4;
+    model.rotation.y = updatedPlayer.yaw - PI/2 - PI/4 + (updatedPlayer.isIdle ? 0 : -PI/4) + (updatedPlayer.isMovingLeft ? PI/5 : 0) + (updatedPlayer.isMovingForward ? PI/12 : 0);
 
     // Update animation
-    const newAnimation = updatedPlayer.animation;
     const mixer = remoteAnimationMixers[updatedPlayer.id];
 
     if (!mixer || newAnimation < 0 || newAnimation >= animationClips.length) {
@@ -223,7 +224,7 @@ function connectMultiplayer() {
 
       const action = mixer.clipAction(animationClips[newAnimation]);
 
-      if (newAnimation === 2) {
+      if (newAnimation === 2 || newAnimation === 3) {
         action.setLoop(THREE.LoopOnce);
         action.clampWhenFinished = true;
       }
@@ -238,9 +239,12 @@ function connectMultiplayer() {
     }
 
     // Update animatiion speed
-    if (mixer) {
-      const runAction = mixer.clipAction(animationClips[0]);
-      runAction.timeScale = updatedPlayer.speed;
+    const activeAnimation = remoteCurrentAnimations[updatedPlayer.id];
+
+    if (activeAnimation !== undefined) {
+      const activeAction = mixer.clipAction(animationClips[activeAnimation]);
+      // Return 1 if updatedPlayer.speed is undefined, otherwise return updatedPlayer.speed
+      activeAction.timeScale = updatedPlayer.speed ?? 1;
     }
   });
 
@@ -293,19 +297,16 @@ function sendPlayerPosition(dt) {
 
   multiplayerSendTimer = 0;
 
-  const isMoving = player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyS"] || player.keys["KeyD"];
-  const isJumping = !player.onGround;
-  const isSprinting = player.keys["KeyW"] && player.keys["ShiftLeft"] && player.onGround;
-
-  let animation = isJumping ? 2 : (player.keys["KeyW"] ? 0 : 1);
-
   socket.emit("playerMove", {
     x: player.position.x,
     y: player.position.y,
     z: player.position.z,
     yaw: player.yaw,
-    animation: animation,
-    speed: isSprinting ? SPRINT_ANIMATION_SPEED : 1,
+    animation: currentCharacterAnimation,
+    speed: currentCharacterAnimation === 0 ? runAnimationSpeed : 1,
+
+    isMovingForward: player.keys["KeyW"] && currentCharacterAnimation !== 1 && !player.keys["KeyC"],
+    isMovingLeft: player.keys["KeyA"] && !player.keys["KeyW"] && currentCharacterAnimation !== 1 && !player.keys["KeyC"],
   });
 }
 
@@ -318,7 +319,7 @@ async function addRemotePlayer(playerData) {
 
   model.position.set(
     playerData.x,
-    playerData.y - 1.7,
+    playerData.y - 1.7 + 0.2,
     playerData.z,
   );
 
@@ -551,8 +552,17 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
 }
 
 function moveCharacterModel() {
-  playerModel.position.set(player.camera.position.x, player.camera.position.y - player.currentHeight, player.camera.position.z);
-  playerModel.rotation.y = player.yaw - PI/2 - PI/4;
+  playerModel.position.set(
+    player.camera.position.x,
+    player.camera.position.y - player.currentHeight + 0.2,
+    player.camera.position.z,
+  );
+
+  const isIdle = currentCharacterAnimation === 1;
+  const isMovingForward = player.keys["KeyW"] && currentCharacterAnimation !== 1 && !player.keys["KeyC"];
+  const isMovingLeft = player.keys["KeyA"] && !player.keys["KeyW"] && currentCharacterAnimation !== 1 && !player.keys["KeyC"];
+
+  playerModel.rotation.y = player.yaw - PI/2 - PI/4 + (isIdle ? 0 : -PI/4) + (isMovingLeft ? PI/5 : 0) + (isMovingForward ? PI/12 : 0);
 }
 
 function checkMovement() {

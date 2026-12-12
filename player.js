@@ -29,14 +29,14 @@ export class Player {
     this.lowBuffer = -20;
 
     this.radius = 0.7;
-    this.standHeight = 1.6;
-    this.crouchHeight = 0.9;
+    this.standHeight = 1.8;
+    this.crouchHeight = 1.2;
     this.currentHeight = this.standHeight;
 
     this.walkSpeed = 5;
     this.sprintSpeed = 7;
-    this.crouchSpeed = 4;
-    this.jumpForce = 9;
+    this.crouchSpeed = 3;
+    this.jumpForce = 7;
     this.gravity = 28;
 
     this.yaw = 0;
