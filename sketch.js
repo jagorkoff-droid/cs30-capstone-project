@@ -141,7 +141,7 @@ async function setup() {
   // Player
   player = new Player(playerCamera, renderer.domElement, crosshairs);
 
-  playerModel = await loadModel('./3D Assets/Character Models/phoenix.fbx', 'character');
+  playerModel = await loadModel('./3D Assets/Character Models/First Person Models/phoenix_first_person_3.fbx', 'character');
   models.push(playerModel);
   // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
   //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
