@@ -57,6 +57,8 @@ let crosshairKnife;
 
 let skybox = "";
 
+let assaultRifle;
+
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
 const fbxModelLoader = new window.FBXLoader(manager);
@@ -69,13 +71,22 @@ let animationFiles = [
   '3D Assets/Character Models/rig-animations/rifle-ready.json',
   '3D Assets/Character Models/rig-animations/rifle-jump.json',
   '3D Assets/Character Models/rig-animations/death.json',
-  '3D Assets/Character Models/rig-animations/walk-forward.json',
   '3D Assets/Character Models/rig-animations/rifle-run-backwards.json',
   '3D Assets/Character Models/rig-animations/crouch-idle.json',
   '3D Assets/Character Models/rig-animations/crouch-walk.json',
 ];
 
 let animationClips = [];
+
+
+let WeaponOffsets = {
+  0: {pos: [-326, 680, 0], rot: [14.099999999999966, 19.400000000000006, 17.49999999999998]},   //forwards
+  1: {pos: [-221, 550, 0], rot: [8.099999999999987, 6.5999999999999925, 4.899999999999999]},   //idle
+  2: {pos: [-326, 680, 0], rot: [14.099999999999966, 19.400000000000006, 17.49999999999998]},   //jump
+  4: {pos: [-120, 596, 0], rot: [7.899999999999988, 6.499999999999993, 10.799999999999978]},   //backwards
+  5: {pos: [-114, 600, 0], rot: [17.399999999999977, 9.199999999999983, 1.6000000000000003]},   //crouch idle
+  6: {pos: [-114, 720, 0], rot: [17.399999999999977, 15.099999999999962, 1.6000000000000003]},   //crouch walk
+};
 
 async function setup() {
   // p5.js
@@ -143,10 +154,6 @@ async function setup() {
 
   playerModel = await loadModel('./3D Assets/Character Models/First Person Models/phoenix_first_person_3.fbx', 'character');
   models.push(playerModel);
-  // models.push(await loadModel('./3D Assets/Character Models/arctic.fbx', 'character'));
-  //models.push(await loadModel('./3D Assets/Character Models/helmet.fbx', 'character'));
-  //models.push(await loadModel('./3D Assets/Character Models/urban.fbx', 'character'));
-
   
   // Animation code
   animationClips = await Promise.all(animationFiles.map(file => loadAnimation(file)));
@@ -155,8 +162,9 @@ async function setup() {
 
   // Start idle animation
   playAnimation(0, 1);
-
   lastAnimation = 1;
+
+  assaultRifle = await attachWeaponToHand(playerModel, './3D Assets/Weapon Models/ak47.fbx')
 
   connectMultiplayer();
 }
@@ -447,11 +455,21 @@ function loadModel(path, modelType = 'character') {
             material.shininess = 20;
             material.specular.set(0x111111);
           }
-          // If a tga has a translucent opacity make it translucnet and only visible from it's correct orientation (not through the back of trhe head)
+          //if translucent/transparent make it only viewable from its correct orientation (not through the back of the head)
           if (material.map) {
-            material.transparent = true;
-            material.side = THREE.FrontSide;
-            material.alphaTest = 0.01;
+            if (modelType === "map") {
+              material.transparent = true;
+              material.side = THREE.FrontSide;
+              material.alphaTest = 0.01;
+            } 
+            //for the first person view because the alpha needs to be changed otherwise phong makes it black
+            else {
+              material.transparent = false;
+              material.alphaTest = 0.01; 
+              material.opacity = 1;
+              material.side = THREE.FrontSide;
+              material.depthWrite = true;
+            }
           }
         });
 
@@ -549,6 +567,8 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
   action.play();
 
   currentCharacterAnimation = animationIndexNumber;
+
+  setWeaponOffset(assaultRifle, animationIndexNumber);
 }
 
 function moveCharacterModel() {
@@ -591,8 +611,8 @@ function checkPlayerAnimation() {
 
   if (player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyD"]) {
     if (player.keys["KeyC"]) {
-      playAnimation(0, 7);
-      lastAnimation = 7;
+      playAnimation(0, 6);
+      lastAnimation = 6;
     }
     else {
       playAnimation(0, 0);
@@ -601,17 +621,17 @@ function checkPlayerAnimation() {
   }
   else if (player.keys["KeyS"]) {
     if (player.keys["KeyC"]) {
-      playAnimation(0, 7);
-      lastAnimation = 7;
+      playAnimation(0, 6);
+      lastAnimation = 6;
     }
     else {
-      playAnimation(0, 5);
-      lastAnimation = 5;    
+      playAnimation(0, 4);
+      lastAnimation = 4;    
     }
   }
   else if (player.keys["KeyC"]) {
-    playAnimation(0, 6);
-    lastAnimation = 6;
+    playAnimation(0, 5);
+    lastAnimation = 5;
   }
   else {
     playAnimation(0, 1);
@@ -628,4 +648,53 @@ function updateRunAnimationSpeed(dt) {
 
   const runAction = animationMixers[0].clipAction(animationClips[0]);
   runAction.timeScale = runAnimationSpeed;
+}
+
+function findRightHandBone(model) {
+  let foundHand = null;
+  model.traverse(function(child) {
+    if (child.isBone && foundHand === null) {
+      if (child.isBone && child.name.includes('mixamorigRightHand')) {
+        foundHand = child;
+      }
+    }
+  });
+
+  console.log(foundHand);
+  return foundHand;
+}
+
+async function attachWeaponToHand(characterModel, weaponModel) {
+  let handBone = findRightHandBone(characterModel);
+
+  if (handBone === null) {
+    console.log('no right hand bone found');
+    return null;
+  }
+
+  let assaultRifle = await loadModel(weaponModel, 'weapon');
+
+  handBone.add(assaultRifle);
+
+  assaultRifle.scale.set(70, 70, 70);
+  assaultRifle.rotation.set(0, 0, 0);
+  assaultRifle.position.set(0, 0, 0);
+
+  console.log('weapon loaded');
+  return assaultRifle;
+}
+
+function setWeaponOffset(weapon, animationIndex) {
+  if (weapon === null || weapon === undefined) {
+    return;
+  }
+
+  let offset = WeaponOffsets[animationIndex];
+
+  if (offset === undefined) {
+    return;
+  }
+
+  weapon.position.set(offset.pos[0], offset.pos[1], offset.pos[2]);
+  weapon.rotation.set(offset.rot[0], offset.rot[1], offset.rot[2]);
 }
