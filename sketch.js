@@ -58,6 +58,11 @@ let crosshairKnife;
 let skybox = "";
 
 let assaultRifle;
+let shotgun;
+let currentWeapon = assaultRifle;
+
+let isAiming = false;
+let isMoving;
 
 const manager = new THREE.LoadingManager();
 manager.addHandler(/\.tga$/i, new window.TGALoader(manager));
@@ -78,15 +83,31 @@ let animationFiles = [
 
 let animationClips = [];
 
+let assaultRifleScale = 85;
+let shotgunScale = 20;
 
-let WeaponOffsets = {
-  0: {pos: [-326, 680, 0], rot: [14.099999999999966, 19.400000000000006, 17.49999999999998]},   //forwards
-  1: {pos: [-221, 550, 0], rot: [8.099999999999987, 6.5999999999999925, 4.899999999999999]},   //idle
-  2: {pos: [-326, 680, 0], rot: [14.099999999999966, 19.400000000000006, 17.49999999999998]},   //jump
-  4: {pos: [-120, 596, 0], rot: [7.899999999999988, 6.499999999999993, 10.799999999999978]},   //backwards
-  5: {pos: [-114, 600, 0], rot: [17.399999999999977, 9.199999999999983, 1.6000000000000003]},   //crouch idle
-  6: {pos: [-114, 720, 0], rot: [17.399999999999977, 15.099999999999962, 1.6000000000000003]},   //crouch walk
+let assaultRifleOffsets = {
+  0: {pos: [-326, 680, 0], rot: [14.1, 19.4, 17.5]},   //forwards
+  1: {pos: [-221, 550, 0], rot: [8.1, 6.6, 4.9]},   //idle
+  2: {pos: [-326, 680, 0], rot: [14.1, 19.4, 17.5]},   //jump
+  4: {pos: [-120, 596, 0], rot: [7.9, 6.5, 10.8]},   //backwards
+  5: {pos: [-114, 600, 0], rot: [17.4, 9.2, 1.6]},   //crouch idle
+  6: {pos: [-114, 720, 0], rot: [17.4, 15.1, 1.6]},   //crouch walk
 };
+
+let shotgunOffsets = {
+  0: {pos: [-996, 760, 0]},   //forwards
+  1: {pos: [-1100, 980, 0]},   //idle
+  2: {pos: [-326, 680, 0]},   //jump
+  4: {pos: [-1050, 1096, 0]},   //backwards
+  5: {pos: [-1094, 1310, 0]},   //crouch idle
+  6: {pos: [-1184, 720, 0]},   //crouch walk
+};
+
+let rifleAimOffset = {pos: [-20, 810, 0], rot: [35.3, 15.6, 14.1]}; //rifle aim positions & rotationss
+
+let shotgunAimOffset = {pos: [-840, 1130, 0]}; //shotgun aim postions (uses same rotations)
+
 
 async function setup() {
   // p5.js
@@ -164,7 +185,9 @@ async function setup() {
   playAnimation(0, 1);
   lastAnimation = 1;
 
-  assaultRifle = await attachWeaponToHand(playerModel, './3D Assets/Weapon Models/ak47.fbx')
+  assaultRifle = await attachWeaponToHand(playerModel, './3D Assets/Weapon Models/ak47.fbx', assaultRifleScale);
+  shotgun = await attachWeaponToHand(playerModel, './3D Assets/Weapon Models/shotgun_real.fbx', shotgunScale);
+  equipWeapon(assaultRifle);
 
   connectMultiplayer();
 }
@@ -371,7 +394,9 @@ function draw() {
     remoteAnimationMixers[id].update(animationDeltaTime);
   }
 
+  checkIfMoving();
   moveCharacterModel();
+  setWeaponOffset(currentWeapon, currentCharacterAnimation);
   renderScene();
 }
 
@@ -568,7 +593,7 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
 
   currentCharacterAnimation = animationIndexNumber;
 
-  setWeaponOffset(assaultRifle, animationIndexNumber);
+  setWeaponOffset(currentWeapon, animationIndexNumber);
 }
 
 function moveCharacterModel() {
@@ -664,7 +689,7 @@ function findRightHandBone(model) {
   return foundHand;
 }
 
-async function attachWeaponToHand(characterModel, weaponModel) {
+async function attachWeaponToHand(characterModel, weaponModel, weaponScale) {
   let handBone = findRightHandBone(characterModel);
 
   if (handBone === null) {
@@ -672,16 +697,17 @@ async function attachWeaponToHand(characterModel, weaponModel) {
     return null;
   }
 
-  let assaultRifle = await loadModel(weaponModel, 'weapon');
+  let weapon = await loadModel(weaponModel, 'weapon');
 
-  handBone.add(assaultRifle);
+  handBone.add(weapon);
 
-  assaultRifle.scale.set(70, 70, 70);
-  assaultRifle.rotation.set(0, 0, 0);
-  assaultRifle.position.set(0, 0, 0);
+  weapon.scale.set(weaponScale, weaponScale, weaponScale);
+  weapon.rotation.set(0, 0, 0);
+  weapon.position.set(0, 0, 0);
+  weapon.visible = false;
 
   console.log('weapon loaded');
-  return assaultRifle;
+  return weapon;
 }
 
 function setWeaponOffset(weapon, animationIndex) {
@@ -689,12 +715,77 @@ function setWeaponOffset(weapon, animationIndex) {
     return;
   }
 
-  let offset = WeaponOffsets[animationIndex];
-
-  if (offset === undefined) {
+  if (isAiming) {
+    if (weapon === assaultRifle) {
+      weapon.position.set(rifleAimOffset.pos[0], rifleAimOffset.pos[1], rifleAimOffset.pos[2]);
+    }
+    else if (weapon === shotgun) {
+      weapon.position.set(shotgunAimOffset.pos[0], shotgunAimOffset.pos[1], shotgunAimOffset.pos[2]);
+    }
+    weapon.rotation.set(rifleAimOffset.rot[0], rifleAimOffset.rot[1], rifleAimOffset.rot[2]);
     return;
   }
 
-  weapon.position.set(offset.pos[0], offset.pos[1], offset.pos[2]);
-  weapon.rotation.set(offset.rot[0], offset.rot[1], offset.rot[2]);
+  let offsets;
+  if (weapon === shotgun) {
+    offsets = shotgunOffsets;
+  }
+  else {
+    offsets = assaultRifleOffsets;
+  }
+
+  weapon.position.set(offsets[animationIndex].pos[0], offsets[animationIndex].pos[1], offsets[animationIndex].pos[2]);
+  weapon.rotation.set(assaultRifleOffsets[animationIndex].rot[0], assaultRifleOffsets[animationIndex].rot[1], assaultRifleOffsets[animationIndex].rot[2]);
+}
+
+function keyPressed() {
+  if (key === '1') {
+    equipWeapon(assaultRifle);
+  }
+  if (key === '2') {
+    equipWeapon(shotgun);
+  }
+}
+
+window.keyPressed = keyPressed;
+
+function equipWeapon(weapon) {
+  if (weapon === null || weapon === undefined) {
+    return;
+  }
+
+  if (assaultRifle !== null && assaultRifle !== undefined) {
+    assaultRifle.visible = false;
+  }
+  if (shotgun !== null && shotgun !== undefined) {
+    shotgun.visible = false;
+  }
+
+  weapon.visible = true;
+  currentWeapon = weapon;
+  setWeaponOffset(currentWeapon, currentCharacterAnimation);
+}
+
+
+window.addEventListener("mousedown", function(event) {
+  if (event.button === 2) {
+    if (isMoving === false) {
+      isAiming = true;
+    }
+  }
+});
+
+window.addEventListener("mouseup", function(event) {
+  if (event.button === 2) {
+    isAiming = false;
+  }
+});
+
+function checkIfMoving() {
+  if (player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyS"] || player.keys["KeyD"]) {
+    isMoving = true;
+  }
+  else {
+    isMoving = false;
+  }
 }
