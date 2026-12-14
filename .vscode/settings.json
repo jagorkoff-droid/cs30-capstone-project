@@ -1,3 +1,4 @@
 {
-    "eslint.nodePath": "c:\\Users\\jagor\\.vscode\\extensions\\wmcicompsci.cs30-p5-1.9.7\\node_modules"
+    "eslint.nodePath": "c:\\Users\\jagor\\.vscode\\extensions\\wmcicompsci.cs30-p5-1.9.7\\node_modules",
+    "liveServer.settings.port": 5501
 }

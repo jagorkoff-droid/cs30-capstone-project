@@ -635,10 +635,10 @@ function checkPlayerAnimation() {
     return;
   }
 
-  // if(isAiming) {
-  //   playAnimation(0, 7);
-  //   return;
-  // }
+  if(isAiming) {
+    playAnimation(0, 7);
+    return;
+  }
 
   if (player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyD"]) {
     if (player.keys["KeyC"]) {
