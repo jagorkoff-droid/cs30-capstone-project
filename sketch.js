@@ -79,6 +79,7 @@ let animationFiles = [
   '3D Assets/Character Models/rig-animations/rifle-run-backwards.json',
   '3D Assets/Character Models/rig-animations/crouch-idle.json',
   '3D Assets/Character Models/rig-animations/crouch-walk.json',
+  '3D Assets/Character Models/rig-animations/aim-pose.json',
 ];
 
 let animationClips = [];
@@ -633,6 +634,11 @@ function checkPlayerAnimation() {
   if (!player.onGround || jumpedThisFrame) {
     return;
   }
+
+  // if(isAiming) {
+  //   playAnimation(0, 7);
+  //   return;
+  // }
 
   if (player.keys["KeyW"] || player.keys["KeyA"] || player.keys["KeyD"]) {
     if (player.keys["KeyC"]) {
