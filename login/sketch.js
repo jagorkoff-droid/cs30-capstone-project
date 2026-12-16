@@ -34,7 +34,7 @@ let statusMessage = "";
 let statusMessageColor = "#ffffff";
 
 // Link to tge authentication server
-const SERVER_URL = "http://142.165.122.133:3001";
+const SERVER_URL = "https://cs30-backfire.ca:8080";
 
 async function setup() {
   createCanvas(windowWidth, windowHeight);
