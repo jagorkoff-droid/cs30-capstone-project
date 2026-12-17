@@ -70,6 +70,7 @@ const fbxModelLoader = new window.FBXLoader(manager);
 
 let animationMixers = [];
 let animationDeltaTime;
+let currentAction = null;
 
 let animationFiles = [
   '3D Assets/Character Models/rig-animations/run-forward.json',
@@ -105,7 +106,7 @@ let shotgunOffsets = {
   6: {pos: [-1184, 720, 0]},   //crouch walk
 };
 
-let rifleAimOffset = {pos: [-20, 810, 0], rot: [35.3, 15.6, 14.1]}; //rifle aim positions & rotationss
+let rifleAimOffset = {pos: [-480, 548, -30], rot: [86, 96.7, 64.8]}; //rifle aim positions & rotationss
 
 let shotgunAimOffset = {pos: [-840, 1130, 0]}; //shotgun aim postions (uses same rotations)
 
@@ -234,7 +235,7 @@ function connectMultiplayer() {
       return;
     }
 
-    const crouchOffset = (newAnimation === 6 || newAnimation === 7) ? 0.8: 0;
+    const crouchOffset = (newAnimation === 5 || newAnimation === 6) ? 0.8: 0;
 
     model.position.set(
       updatedPlayer.x,
@@ -403,6 +404,21 @@ function draw() {
 
 function renderScene() {
   // Takes a snapshot of what the camera currently sees in the scene and draws it onto the screen
+  let targetFov;
+
+  if (isAiming) {
+    //aiming fov
+    targetFov = 55;
+  }
+  else {
+    //normal fov
+    targetFov = 85;
+  }
+
+  //lerp to get to the target fov
+  playerCamera.fov = THREE.MathUtils.lerp(playerCamera.fov, targetFov, 0.15);
+  playerCamera.updateProjectionMatrix();
+
   renderer.render(scene, playerCamera);
 }
 
@@ -577,11 +593,10 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
   }
 
   let mixer = animationMixers[characterIndexNumber];
-  mixer.stopAllAction();
 
   let action = mixer.clipAction(animationClips[animationIndexNumber]);
 
-  if (animationIndexNumber === 2 || animationIndexNumber === 3) {
+  if (isOneShot) {
     action.setLoop(THREE.LoopOnce);
     action.clampWhenFinished = true;
   }
@@ -590,7 +605,14 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
   }
 
   action.reset();
+  action.setEffectiveWeight(1);
   action.play();
+
+  if (currentAction !== null && currentAction !== action) {
+    action.crossFadeFrom(currentAction, 0.2, true);
+  }
+
+  currentAction = action;
 
   currentCharacterAnimation = animationIndexNumber;
 
