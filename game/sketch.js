@@ -116,6 +116,7 @@ async function setup() {
 
   gui = createCanvas(windowWidth, windowHeight);
   // Pins the top-left corner of the p5.js canvas to the exact top-left corner of the window
+  pixelDensity(1);
   gui.position(0, 0);
   // Sets the CSS stacking order so the p5.js GUI always sits on top of the Three.js 3D canvas
   gui.style('z-index', '1');
@@ -399,6 +400,7 @@ function draw() {
   checkIfMoving();
   moveCharacterModel();
   setWeaponOffset(currentWeapon, currentCharacterAnimation);
+  removeFirstPersonLegs();
   renderScene();
 }
 
@@ -620,10 +622,15 @@ function playAnimation(characterIndexNumber, animationIndexNumber) {
 }
 
 function moveCharacterModel() {
+  // Get to a better offset later...
+  const backOffset = 0;
+  const offsetX = sin(player.yaw) * backOffset;
+  const offsetY = cos(player.yaw) * backOffset;
+
   playerModel.position.set(
-    player.camera.position.x,
+    player.camera.position.x + offsetX,
     player.camera.position.y - player.currentHeight + 0.2,
-    player.camera.position.z,
+    player.camera.position.z + offsetY,
   );
 
   const isIdle = currentCharacterAnimation === 1;
@@ -816,4 +823,12 @@ function checkIfMoving() {
   else {
     isMoving = false;
   }
+}
+
+function removeFirstPersonLegs() {
+  playerModel.traverse((child) => {
+    if (child.isBone && child.name.includes("LeftUpLeg") || child.name.includes("RightUpLeg")) {
+      child.scale.set(0, 0, 0);
+    }
+  });
 }

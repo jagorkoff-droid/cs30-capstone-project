@@ -38,11 +38,15 @@ const SERVER_URL = "https://cs30-backfire.ca:8080";
 
 async function setup() {
   createCanvas(windowWidth, windowHeight);
+  pixelDensity(1);
   noStroke();
 
   // Loads intro video and hides the default HTML video element
   introVideo = createVideo("./start-assets/initial-cutscene.mp4");
   introVideo.hide();
+  // Play automatically
+  introVideo.elt.muted = true;
+  introVideo.elt.playsInline = true;
 
   // GUI background image
   loginImage = await loadImage("./start-assets/login-page-image.png");
@@ -59,6 +63,9 @@ async function setup() {
 
   // Creates the username field, password field, buttons, and panel
   createLoginParameters();
+
+  // Starts the intro video
+  introVideo.play();
 }
 
 function draw() {
@@ -81,8 +88,6 @@ function displayScreens() {
 function displayInitialCutscene() {
   // Displays the video across entire canvas
   image(introVideo, 0, 0, width, height);
-  // Plays the intro video
-  introVideo.play();
 }
 
 function displayLoginPage() {

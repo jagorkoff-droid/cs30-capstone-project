@@ -154,7 +154,7 @@ export class Player {
     this.pitch -= dy * this.sensitivity;
 
     // Clamp pitch
-    const maxPitch = PI / 2 - 0.05;
+    const maxPitch = 85 * (PI / 180);
     this.pitch = max(-maxPitch, min(maxPitch, this.pitch));
 
     // In rotation, x is up and down, and y is left and right
